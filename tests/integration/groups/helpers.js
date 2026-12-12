@@ -48,7 +48,7 @@ export async function insertDiscussion(groupId, authorId, { assigneeId = null, s
                 UPDATE groups SET last_discussion_number = last_discussion_number + 1 WHERE id = $1
                 RETURNING last_discussion_number
             )
-            INSERT INTO discussions (group_id, number, author_id, assignee_id, title, status, closed_at, closed_by)
+            INSERT INTO posts (group_id, number, author_id, assignee_id, title, status, closed_at, closed_by)
             SELECT $1, next.last_discussion_number, $2, $3, $4, $5::varchar,
                    CASE WHEN $5::varchar = 'closed' THEN now() ELSE NULL END,
                    CASE WHEN $5::varchar = 'closed' THEN $2::uuid ELSE NULL END
@@ -61,7 +61,7 @@ export async function insertDiscussion(groupId, authorId, { assigneeId = null, s
 }
 
 export async function getDiscussion(id) {
-    const result = await database.query({ text: "SELECT * FROM discussions WHERE id = $1;", values: [id] });
+    const result = await database.query({ text: "SELECT * FROM posts WHERE id = $1 AND parent_id IS NULL;", values: [id] });
     return result.rows[0];
 }
 

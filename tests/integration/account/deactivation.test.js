@@ -16,7 +16,7 @@ async function createDiscussion(groupId, authorId, assigneeId) {
         })
     ).rows[0].last_discussion_number;
     const result = await database.query({
-        text: "INSERT INTO discussions (group_id, number, author_id, assignee_id, title) VALUES ($1, $2, $3, $4, 'Tema') RETURNING *;",
+        text: "INSERT INTO posts (group_id, number, author_id, assignee_id, title, status) VALUES ($1, $2, $3, $4, 'Tema', 'open') RETURNING *;",
         values: [groupId, number, authorId, assigneeId],
     });
     return result.rows[0];
@@ -87,7 +87,7 @@ describe("DELETE /api/v1/user (desativar conta)", () => {
         expect(memberships.find((row) => row.group_id === group.id).suspended_at).not.toBeNull();
         expect(memberships.find((row) => row.group_id === left.id).suspended_at).toBeNull();
 
-        const assignee = (await database.query({ text: "SELECT assignee_id FROM discussions WHERE id = $1;", values: [discussion.id] })).rows[0];
+        const assignee = (await database.query({ text: "SELECT assignee_id FROM posts WHERE id = $1;", values: [discussion.id] })).rows[0];
         expect(assignee.assignee_id).toBeNull();
 
         expect((await orchestrator.getLastEmail(member.email, { after: cursor })).subject).toBe("Sua conta do Pauta foi desativada");
@@ -131,7 +131,7 @@ describe("reativação pelo login", () => {
             })
         ).rows[0];
         expect(membership.suspended_at).toBeNull();
-        const assignee = (await database.query({ text: "SELECT assignee_id FROM discussions WHERE id = $1;", values: [discussion.id] })).rows[0];
+        const assignee = (await database.query({ text: "SELECT assignee_id FROM posts WHERE id = $1;", values: [discussion.id] })).rows[0];
         expect(assignee.assignee_id).toBeNull();
 
         expect((await call("/api/v1/user", { cookie: response.cookie })).status).toBe(200);

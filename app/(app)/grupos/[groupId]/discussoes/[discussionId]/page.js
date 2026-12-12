@@ -15,7 +15,7 @@ import StatusLabel from "components/ui/StatusLabel";
 import MarkdownView from "components/markdown/MarkdownView";
 import { AssigneeMenu } from "components/discussions/AssigneeMenu";
 import CommentComposer from "components/discussions/CommentComposer";
-import CommentItem from "components/discussions/CommentItem";
+import CommentThread from "components/discussions/CommentThread";
 import DiscussionForm from "components/discussions/DiscussionForm";
 import ReadOnlyNotice from "components/discussions/ReadOnlyNotice";
 import UserName from "components/discussions/UserName";
@@ -224,9 +224,14 @@ export default function DiscussionPage() {
 
                 <FormError error={commentsError} />
                 {!comments && !commentsError && <LoadingState label="Carregando comentários…" />}
-                {comments?.map((comment) => (
-                    <CommentItem key={comment.id} comment={comment} onChanged={refreshAll} isModeration={permissions.can_moderate_comments} />
-                ))}
+                {comments?.length > 0 && (
+                    <CommentThread
+                        comments={comments}
+                        discussionId={discussion.id}
+                        onChanged={refreshAll}
+                        isModeration={permissions.can_moderate_comments}
+                    />
+                )}
                 {comments?.length === 0 && <p className="text-sm text-muted">Ninguém comentou ainda.</p>}
 
                 {permissions.can_comment && <CommentComposer discussionId={discussion.id} onCreated={refreshAll} />}

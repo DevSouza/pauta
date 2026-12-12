@@ -49,8 +49,8 @@ function normalizeDescription(description) {
 const COUNTS_SQL = `
     (SELECT count(*)::int FROM memberships mc
       WHERE mc.group_id = g.id AND mc.left_at IS NULL AND mc.suspended_at IS NULL) AS members_count,
-    (SELECT count(*)::int FROM discussions d
-      WHERE d.group_id = g.id AND d.deleted_at IS NULL AND d.status = 'open') AS open_discussions_count
+    (SELECT count(*)::int FROM posts d
+      WHERE d.group_id = g.id AND d.parent_id IS NULL AND d.deleted_at IS NULL AND d.status = 'open') AS open_discussions_count
 `;
 
 // Grupos (não excluídos) em que o usuário é membro ativo, com o papel dele.

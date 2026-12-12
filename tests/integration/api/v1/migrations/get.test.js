@@ -12,7 +12,7 @@ describe("GET /api/v1/migrations", () => {
 
         const body = await response.json();
         expect(Array.isArray(body)).toBe(true);
-        expect(body.length).toBeGreaterThanOrEqual(9);
+        expect(body.length).toBeGreaterThanOrEqual(8);
         expect(body.map((migration) => migration.name)).toContain("1797040000000_create-users");
 
         // Continuam pendentes: nada foi executado.

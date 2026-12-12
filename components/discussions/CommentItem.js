@@ -2,24 +2,38 @@
 
 import { useState } from "react";
 import { ActionList, ActionMenu, Button, IconButton, RelativeTime } from "@primer/react";
-import { KebabHorizontalIcon } from "@primer/octicons-react";
+import { KebabHorizontalIcon, ReplyIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import FormError from "components/ui/FormError";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
 import MarkdownView from "components/markdown/MarkdownView";
+import CommentComposer from "components/discussions/CommentComposer";
 import UserName from "components/discussions/UserName";
 
-// Um comentário, com edição no lugar e exclusão (conforme `comment.permissions` vindas da API).
-// `onChanged()` é chamado depois de editar ou excluir, para a página recarregar a lista.
-export default function CommentItem({ comment, onChanged, isModeration = false }) {
+// Um comentário, com edição no lugar, exclusão e resposta (conforme `comment.permissions` vindas da API).
+// `onChanged()` é chamado depois de editar, excluir ou responder, para a página recarregar a lista.
+// `replyingToName` aparece no cabeçalho quando a resposta já não fica recuada embaixo do comentário respondido
+// (cadeias muito profundas, ver CommentThread).
+export default function CommentItem({ comment, onChanged, isModeration = false, replyingToName }) {
     const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(comment.content_md);
+    const [replying, setReplying] = useState(false);
+    const [draft, setDraft] = useState(comment.content_md ?? "");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
 
-    const { can_edit: canEdit, can_delete: canDelete } = comment.permissions ?? {};
+    // Excluído, mas mantido porque tem respostas: só marca o lugar na conversa.
+    if (comment.deleted) {
+        return (
+            <p className="rounded-xl border border-dashed border-border-strong bg-surface-2 px-4 py-2.5 text-[13px] text-muted">
+                Comentário excluído.
+            </p>
+        );
+    }
+
+    const { can_edit: canEdit, can_delete: canDelete, can_reply: canReply } = comment.permissions ?? {};
+    const authorName = comment.author?.name ?? "alguém";
 
     async function save() {
         setSaving(true);
@@ -36,86 +50,114 @@ export default function CommentItem({ comment, onChanged, isModeration = false }
     }
 
     return (
-        <article
-            className="flex flex-col gap-2 rounded-xl border border-border bg-surface"
-            aria-label={`Comentário de ${comment.author?.name ?? "alguém"}`}
-        >
-            <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-4 py-2 text-[13px] text-muted">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <UserName user={comment.author} withAvatar />
-                    <span>
-                        <RelativeTime date={new Date(comment.created_at)} lang="pt-BR" />
+        <div className="flex flex-col gap-3">
+            <article className="flex flex-col gap-2 rounded-xl border border-border bg-surface" aria-label={`Comentário de ${authorName}`}>
+                <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-4 py-2 text-[13px] text-muted">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <UserName user={comment.author} withAvatar />
+                        <span>
+                            <RelativeTime date={new Date(comment.created_at)} lang="pt-BR" />
+                        </span>
+                        {comment.edited && <span title={new Date(comment.updated_at).toLocaleString("pt-BR")}>· editado</span>}
+                        {replyingToName && (
+                            <span className="inline-flex items-center gap-1">
+                                · <ReplyIcon size={12} /> em resposta a {replyingToName}
+                            </span>
+                        )}
                     </span>
-                    {comment.edited && <span title={new Date(comment.updated_at).toLocaleString("pt-BR")}>· editado</span>}
-                </span>
 
-                {(canEdit || canDelete) && !editing && (
-                    <ActionMenu>
-                        <ActionMenu.Anchor>
-                            <IconButton icon={KebabHorizontalIcon} variant="invisible" size="small" aria-label="Ações do comentário" />
-                        </ActionMenu.Anchor>
-                        <ActionMenu.Overlay>
-                            <ActionList>
-                                {canEdit && (
-                                    <ActionList.Item
-                                        onSelect={() => {
-                                            setDraft(comment.content_md);
-                                            setEditing(true);
-                                        }}
-                                    >
-                                        Editar
-                                    </ActionList.Item>
-                                )}
-                                {canDelete && (
-                                    <ActionList.Item variant="danger" onSelect={() => setConfirmDelete(true)}>
-                                        {isModeration && !canEdit ? "Remover (moderação)" : "Excluir"}
-                                    </ActionList.Item>
-                                )}
-                            </ActionList>
-                        </ActionMenu.Overlay>
-                    </ActionMenu>
-                )}
-            </header>
+                    {(canEdit || canDelete) && !editing && (
+                        <ActionMenu>
+                            <ActionMenu.Anchor>
+                                <IconButton icon={KebabHorizontalIcon} variant="invisible" size="small" aria-label="Ações do comentário" />
+                            </ActionMenu.Anchor>
+                            <ActionMenu.Overlay>
+                                <ActionList>
+                                    {canEdit && (
+                                        <ActionList.Item
+                                            onSelect={() => {
+                                                setDraft(comment.content_md);
+                                                setEditing(true);
+                                            }}
+                                        >
+                                            Editar
+                                        </ActionList.Item>
+                                    )}
+                                    {canDelete && (
+                                        <ActionList.Item variant="danger" onSelect={() => setConfirmDelete(true)}>
+                                            {isModeration && !canEdit ? "Remover (moderação)" : "Excluir"}
+                                        </ActionList.Item>
+                                    )}
+                                </ActionList>
+                            </ActionMenu.Overlay>
+                        </ActionMenu>
+                    )}
+                </header>
 
-            <div className="px-4 pb-3">
-                {editing ? (
-                    <div className="flex flex-col gap-3 pt-1">
-                        <MarkdownEditor
-                            label="Editar comentário"
-                            hideLabel
-                            value={draft}
-                            onChange={setDraft}
-                            minHeight={120}
-                            characterLimit={20000}
-                            onSubmitShortcut={save}
-                            autoFocus
-                        />
-                        <FormError error={error} />
-                        <div className="flex justify-end gap-2">
-                            <Button onClick={() => setEditing(false)} disabled={saving}>
-                                Cancelar
-                            </Button>
-                            <Button variant="primary" onClick={save} loading={saving} disabled={!draft.trim()}>
-                                Salvar comentário
-                            </Button>
+                <div className="px-4 pb-3">
+                    {editing ? (
+                        <div className="flex flex-col gap-3 pt-1">
+                            <MarkdownEditor
+                                label="Editar comentário"
+                                hideLabel
+                                value={draft}
+                                onChange={setDraft}
+                                minHeight={120}
+                                characterLimit={20000}
+                                onSubmitShortcut={save}
+                                autoFocus
+                            />
+                            <FormError error={error} />
+                            <div className="flex justify-end gap-2">
+                                <Button onClick={() => setEditing(false)} disabled={saving}>
+                                    Cancelar
+                                </Button>
+                                <Button variant="primary" onClick={save} loading={saving} disabled={!draft.trim()}>
+                                    Salvar comentário
+                                </Button>
+                            </div>
                         </div>
-                    </div>
-                ) : (
-                    <MarkdownView content={comment.content_md} />
+                    ) : (
+                        <MarkdownView content={comment.content_md} />
+                    )}
+                </div>
+
+                {canReply && !editing && !replying && (
+                    <footer className="flex justify-start border-t border-border px-2 py-1">
+                        <Button variant="invisible" size="small" leadingVisual={ReplyIcon} onClick={() => setReplying(true)}>
+                            Responder
+                        </Button>
+                    </footer>
                 )}
-            </div>
+            </article>
+
+            {replying && (
+                <div className="rounded-xl border border-border bg-surface-2 p-3">
+                    <CommentComposer
+                        discussionId={comment.discussion_id}
+                        parentId={comment.id}
+                        replyingTo={authorName}
+                        autoFocus
+                        onCancel={() => setReplying(false)}
+                        onCreated={async () => {
+                            setReplying(false);
+                            await onChanged?.();
+                        }}
+                    />
+                </div>
+            )}
 
             <ConfirmDialog
                 open={confirmDelete}
                 onClose={() => setConfirmDelete(false)}
                 title="Excluir comentário"
-                description="O comentário some da discussão para todos os membros. Não dá para desfazer."
+                description="O texto some da discussão para todos os membros. Se houver respostas, elas continuam, abaixo de um aviso de comentário excluído. Não dá para desfazer."
                 confirmLabel="Excluir comentário"
                 onConfirm={async () => {
                     await api(`/api/v1/comments/${comment.id}`, { method: "DELETE" });
                     await onChanged?.();
                 }}
             />
-        </article>
+        </div>
     );
 }

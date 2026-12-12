@@ -89,7 +89,7 @@ describe("GET /api/v1/cron/daily — rotinas", () => {
         await database.query({ text: "UPDATE groups SET deleted_at = now() - interval '31 days' WHERE id = $1;", values: [oldGroup.id] });
         await database.query({ text: "UPDATE groups SET deleted_at = now() - interval '29 days' WHERE id = $1;", values: [recentGroup.id] });
         await database.query({
-            text: "INSERT INTO discussions (group_id, number, author_id, title) VALUES ($1, 1, $2, 'Velha');",
+            text: "INSERT INTO posts (group_id, number, author_id, title, status) VALUES ($1, 1, $2, 'Velha', 'open');",
             values: [oldGroup.id, admin.id],
         });
 
@@ -99,7 +99,7 @@ describe("GET /api/v1/cron/daily — rotinas", () => {
         expect(await row("groups", oldGroup.id)).toBeUndefined();
         expect(await row("groups", recentGroup.id)).toBeDefined();
         const leftovers = await database.query({
-            text: "SELECT (SELECT count(*) FROM memberships WHERE group_id = $1) + (SELECT count(*) FROM discussions WHERE group_id = $1) AS n;",
+            text: "SELECT (SELECT count(*) FROM memberships WHERE group_id = $1) + (SELECT count(*) FROM posts WHERE group_id = $1) AS n;",
             values: [oldGroup.id],
         });
         expect(Number(leftovers.rows[0].n)).toBe(0);

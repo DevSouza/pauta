@@ -79,7 +79,7 @@ async function countActiveAdmins(client, groupId) {
 // Tira o usuário de responsável das discussões do grupo (plano: saiu, foi removido ou virou Leitor).
 async function clearAssignments(client, groupId, userId) {
     await client.query({
-        text: "UPDATE discussions SET assignee_id = NULL, updated_at = now() WHERE group_id = $1 AND assignee_id = $2;",
+        text: "UPDATE posts SET assignee_id = NULL, updated_at = now() WHERE group_id = $1 AND assignee_id = $2;",
         values: [groupId, userId],
     });
 }

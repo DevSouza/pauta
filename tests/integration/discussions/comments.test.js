@@ -27,7 +27,7 @@ describe("POST /api/v1/discussions/[discussionId]/comments", () => {
         const listed = await listComments(created.id, reader.cookie);
         expect(listed.status).toBe(200);
         expect(listed.body).toHaveLength(1);
-        expect(listed.body[0].permissions).toEqual({ can_edit: false, can_delete: false });
+        expect(listed.body[0].permissions).toEqual({ can_edit: false, can_delete: false, can_reply: false });
 
         const detail = await call(`/api/v1/discussions/${created.id}`, { cookie: reader.cookie });
         expect(detail.body.comments_count).toBe(1);
@@ -63,7 +63,7 @@ describe("POST /api/v1/discussions/[discussionId]/comments", () => {
 
         const listed = await listComments(created.id, commenter.cookie);
         expect(listed.status).toBe(200);
-        expect(listed.body[0].permissions).toEqual({ can_edit: false, can_delete: false });
+        expect(listed.body[0].permissions).toEqual({ can_edit: false, can_delete: false, can_reply: false });
 
         const response = await call(`/api/v1/discussions/${created.id}/comments`, {
             method: "POST",
@@ -121,7 +121,7 @@ describe("PATCH/DELETE /api/v1/comments/[commentId]", () => {
         expect((await call(`/api/v1/comments/${first.id}`, { method: "DELETE", cookie: commenter.cookie })).status).toBe(403);
 
         const listed = await listComments(created.id, admin.cookie);
-        expect(listed.body.find((item) => item.id === second.id).permissions).toEqual({ can_edit: false, can_delete: true });
+        expect(listed.body.find((item) => item.id === second.id).permissions).toEqual({ can_edit: false, can_delete: true, can_reply: false });
         expect((await call(`/api/v1/comments/${second.id}`, { method: "DELETE", cookie: admin.cookie })).status).toBe(204);
     });
 

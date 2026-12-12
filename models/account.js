@@ -478,7 +478,7 @@ async function deactivate(currentUser, { password: plainPassword }) {
             values: [currentUser.id],
         });
         await client.query({
-            text: "UPDATE discussions SET assignee_id = NULL, updated_at = now() WHERE assignee_id = $1;",
+            text: "UPDATE posts SET assignee_id = NULL, updated_at = now() WHERE assignee_id = $1;",
             values: [currentUser.id],
         });
         await client.query({ text: "DELETE FROM sessions WHERE user_id = $1;", values: [currentUser.id] });

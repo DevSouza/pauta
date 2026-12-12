@@ -5,6 +5,8 @@ import authorization, { ROLES } from "models/authorization.js";
 import user from "models/user.js";
 
 // Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e responsável opcional.
+// Ficam na tabela `posts` com parent_id NULL; os comentários são as linhas com parent_id (ver models/comment.js).
+// Toda consulta de discussão filtra `parent_id IS NULL`.
 // Regras de permissão (proposta.md, seção 4):
 // - Criar: Escritor+.
 // - Editar título/conteúdo: autor (ainda Escritor+) ou Administrador; nunca com a discussão fechada.
@@ -96,8 +98,8 @@ const DISCUSSION_SELECT = `
         ${USER_COLUMNS("author", "author_user")},
         ${USER_COLUMNS("assignee", "assignee_user")},
         ${USER_COLUMNS("closer", "closer_user")},
-        (SELECT count(*)::int FROM comments c WHERE c.discussion_id = d.id AND c.deleted_at IS NULL) AS comments_count
-    FROM discussions d
+        (SELECT count(*)::int FROM posts c WHERE c.root_id = d.id AND c.deleted_at IS NULL) AS comments_count
+    FROM posts d
     JOIN users author ON author.id = d.author_id
     LEFT JOIN users assignee ON assignee.id = d.assignee_id
     LEFT JOIN users closer ON closer.id = d.closed_by
@@ -164,7 +166,7 @@ async function loadWithAccess(userId, discussionId, { forWrite = false, client }
 
     const run = client ? (query) => client.query(query) : (query) => database.query(query);
     const result = await run({
-        text: `${DISCUSSION_SELECT} WHERE d.id = $1 AND d.deleted_at IS NULL;`,
+        text: `${DISCUSSION_SELECT} WHERE d.id = $1 AND d.parent_id IS NULL AND d.deleted_at IS NULL;`,
         values: [discussionId],
     });
     if (result.rowCount === 0) throw discussionNotFound();
@@ -243,7 +245,7 @@ function escapeLike(text) {
 async function listByGroup(viewerId, groupId, filters = {}) {
     const { group, membership } = await authorization.requireGroupAccess(viewerId, groupId, { allowArchived: true });
 
-    const conditions = ["d.group_id = $1", "d.deleted_at IS NULL"];
+    const conditions = ["d.group_id = $1", "d.parent_id IS NULL", "d.deleted_at IS NULL"];
     const values = [group.id];
     const param = (value) => {
         values.push(value);
@@ -310,7 +312,7 @@ async function listByGroup(viewerId, groupId, filters = {}) {
 async function countByGroup(groupId, conditions, values) {
     const usedValues = values.slice(0, values.length - 2);
     const result = await database.query({
-        text: `SELECT count(*)::int AS total FROM discussions d WHERE ${conditions.join(" AND ")};`,
+        text: `SELECT count(*)::int AS total FROM posts d WHERE ${conditions.join(" AND ")};`,
         values: usedValues,
     });
     return result.rows[0].total;
@@ -370,8 +372,8 @@ async function create(viewerId, groupId, input = {}) {
 
         const inserted = await client.query({
             text: `
-                INSERT INTO discussions (group_id, number, author_id, assignee_id, title, content_md)
-                VALUES ($1, $2, $3, $4, $5, $6)
+                INSERT INTO posts (group_id, number, author_id, assignee_id, title, content_md, status)
+                VALUES ($1, $2, $3, $4, $5, $6, 'open')
                 RETURNING id;
             `,
             values: [group.id, counter.rows[0].last_discussion_number, viewerId, assigneeId, title, content],
@@ -401,7 +403,7 @@ async function update(viewerId, discussionId, input = {}) {
 
     await database.query({
         text: `
-            UPDATE discussions
+            UPDATE posts
             SET title = COALESCE($2, title), content_md = COALESCE($3, content_md), updated_at = now()
             WHERE id = $1;
         `,
@@ -420,7 +422,7 @@ async function remove(viewerId, discussionId) {
     });
 
     await database.query({
-        text: "UPDATE discussions SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL;",
+        text: "UPDATE posts SET deleted_at = now() WHERE id = $1 AND parent_id IS NULL AND deleted_at IS NULL;",
         values: [row.id],
     });
 }
@@ -437,12 +439,12 @@ async function setStatus(viewerId, discussionId, status) {
     if (row.status !== status) {
         await database.query({
             text: `
-                UPDATE discussions
+                UPDATE posts
                 SET status = $2::varchar,
                     closed_at = CASE WHEN $2::varchar = 'closed' THEN now() ELSE NULL END,
                     closed_by = CASE WHEN $2::varchar = 'closed' THEN $3::uuid ELSE NULL END,
                     updated_at = now()
-                WHERE id = $1;
+                WHERE id = $1 AND parent_id IS NULL;
             `,
             values: [row.id, status, viewerId],
         });
@@ -468,7 +470,7 @@ async function setAssignee(viewerId, discussionId, assigneeId) {
     if (assigneeId !== null) await assertEligibleAssignee((query) => database.query(query), group.id, assigneeId);
 
     await database.query({
-        text: "UPDATE discussions SET assignee_id = $2, updated_at = now() WHERE id = $1;",
+        text: "UPDATE posts SET assignee_id = $2, updated_at = now() WHERE id = $1 AND parent_id IS NULL;",
         values: [row.id, assigneeId],
     });
 

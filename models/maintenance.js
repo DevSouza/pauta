@@ -49,7 +49,7 @@ async function anonymizeDeactivatedAccounts() {
         });
         // A desativação já tira a pessoa de responsável; repetido aqui por segurança (dado antigo ou corrida).
         await client.query({
-            text: "UPDATE discussions SET assignee_id = NULL WHERE assignee_id = ANY($1::uuid[]);",
+            text: "UPDATE posts SET assignee_id = NULL WHERE assignee_id = ANY($1::uuid[]);",
             values: [userIds],
         });
         // Nada que permita voltar a usar a conta: sessões e links de e-mail.
