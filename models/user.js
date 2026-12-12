@@ -3,7 +3,8 @@ import { NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
 import password from "models/password.js";
 
-// Usuários. Versão mínima da fase 1a; a fase 2A (conta e autenticação) é dona deste arquivo e o estende.
+// Usuários: validação, busca e formatos de resposta. Os fluxos da conta (cadastro, login, troca de senha,
+// desativação...) ficam em models/account.js. Dono: fase 2A.
 //
 // Estados de uma conta:
 // - ativa:        deleted_at IS NULL
@@ -79,6 +80,26 @@ async function create({ username, email, name, password: plainPassword }) {
         return result.rows[0];
     } catch (error) {
         // Corrida: outra requisição usou o mesmo e-mail/username entre a checagem e o INSERT.
+        if (database.isUniqueViolation(error, "users_email_unique")) throw emailInUse();
+        if (database.isUniqueViolation(error, "users_username_unique")) throw usernameInUse();
+        throw error;
+    }
+}
+
+// INSERT com o hash já calculado (models/account.js calcula o hash antes de decidir o caminho do cadastro, para o
+// tempo de resposta não revelar se o e-mail já existe). Não valida nem checa disponibilidade: quem chama faz isso.
+async function insertWithHash({ username, email, name, passwordHash }, { executor = database } = {}) {
+    try {
+        const result = await executor.query({
+            text: `
+                INSERT INTO users (username, email, name, password_hash)
+                VALUES ($1, $2, $3, $4)
+                RETURNING ${SELECT_COLUMNS};
+            `,
+            values: [username, normalizeEmail(email), name.trim(), passwordHash],
+        });
+        return result.rows[0];
+    } catch (error) {
         if (database.isUniqueViolation(error, "users_email_unique")) throw emailInUse();
         if (database.isUniqueViolation(error, "users_username_unique")) throw usernameInUse();
         throw error;
@@ -182,6 +203,8 @@ const user = {
     validateName,
     validatePassword,
     create,
+    insertWithHash,
+    SELECT_COLUMNS,
     assertEmailAvailable,
     assertUsernameAvailable,
     findOneById,

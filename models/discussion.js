@@ -1,0 +1,496 @@
+import database from "infra/database.js";
+import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js";
+import { isUuid } from "infra/validation.js";
+import authorization, { ROLES } from "models/authorization.js";
+import user from "models/user.js";
+
+// Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e responsável opcional.
+// Regras de permissão (proposta.md, seção 4):
+// - Criar: Escritor+.
+// - Editar título/conteúdo: autor (ainda Escritor+) ou Administrador; nunca com a discussão fechada.
+// - Excluir (soft delete): autor (Escritor+) ou Administrador.
+// - Fechar/reabrir e trocar o responsável: Administrador, autor (Escritor+) ou responsável atual (Comentarista+).
+//   Trocar o responsável só com a discussão aberta.
+// - Grupo arquivado: tudo somente leitura (requireGroupAccess bloqueia escrita por padrão).
+
+export const TITLE_MAX_LENGTH = 200;
+export const CONTENT_MAX_LENGTH = 50000;
+export const STATUSES = ["open", "closed"];
+
+const DEFAULT_PER_PAGE = 20;
+const MAX_PER_PAGE = 100;
+
+function discussionNotFound() {
+    return new NotFoundError({
+        message: "Discussão não encontrada.",
+        action: "Verifique o endereço. A discussão pode ter sido excluída ou você não participa mais do grupo.",
+    });
+}
+
+function readOnlyClosed() {
+    return new ForbiddenError({
+        message: "Esta discussão está fechada e é somente leitura.",
+        action: "Reabra a discussão para editar ou comentar.",
+    });
+}
+
+// ---------- Validação ----------
+
+function validateTitle(title) {
+    if (typeof title !== "string" || title.trim().length === 0) {
+        throw new ValidationError({ message: "Informe o título da discussão.", action: "Escreva um título curto que resuma o assunto." });
+    }
+    const trimmed = title.trim();
+    if (trimmed.length > TITLE_MAX_LENGTH) {
+        throw new ValidationError({
+            message: `O título pode ter no máximo ${TITLE_MAX_LENGTH} caracteres.`,
+            action: "Encurte o título e coloque os detalhes no conteúdo.",
+        });
+    }
+    return trimmed;
+}
+
+function validateContent(content) {
+    if (content === undefined || content === null) return "";
+    if (typeof content !== "string") {
+        throw new ValidationError({ message: "O conteúdo precisa ser texto em Markdown.", action: "Envie o conteúdo como texto." });
+    }
+    if (content.length > CONTENT_MAX_LENGTH) {
+        throw new ValidationError({
+            message: `O conteúdo pode ter no máximo ${CONTENT_MAX_LENGTH} caracteres.`,
+            action: "Divida o assunto em mais de uma discussão.",
+        });
+    }
+    return content;
+}
+
+function validateStatus(status) {
+    if (!STATUSES.includes(status)) {
+        throw new ValidationError({ message: "Status inválido.", action: 'Use "open" (aberta) ou "closed" (fechada).' });
+    }
+    return status;
+}
+
+// ---------- Formato público ----------
+
+const USER_COLUMNS = (alias, prefix) => `
+    ${alias}.id AS ${prefix}_id, ${alias}.username AS ${prefix}_username, ${alias}.name AS ${prefix}_name,
+    ${alias}.deleted_at AS ${prefix}_deleted_at, ${alias}.anonymized_at AS ${prefix}_anonymized_at
+`;
+
+function pickUser(row, prefix) {
+    if (!row[`${prefix}_id`]) return null;
+    return user.toPublicJSON({
+        id: row[`${prefix}_id`],
+        username: row[`${prefix}_username`],
+        name: row[`${prefix}_name`],
+        deleted_at: row[`${prefix}_deleted_at`],
+        anonymized_at: row[`${prefix}_anonymized_at`],
+    });
+}
+
+const DISCUSSION_SELECT = `
+    SELECT
+        d.id, d.group_id, d.number, d.title, d.content_md, d.status, d.author_id, d.assignee_id,
+        d.closed_at, d.closed_by, d.created_at, d.updated_at,
+        ${USER_COLUMNS("author", "author_user")},
+        ${USER_COLUMNS("assignee", "assignee_user")},
+        ${USER_COLUMNS("closer", "closer_user")},
+        (SELECT count(*)::int FROM comments c WHERE c.discussion_id = d.id AND c.deleted_at IS NULL) AS comments_count
+    FROM discussions d
+    JOIN users author ON author.id = d.author_id
+    LEFT JOIN users assignee ON assignee.id = d.assignee_id
+    LEFT JOIN users closer ON closer.id = d.closed_by
+`;
+
+function toSummaryJSON(row) {
+    return {
+        id: row.id,
+        group_id: row.group_id,
+        number: row.number,
+        title: row.title,
+        status: row.status,
+        author: pickUser(row, "author_user"),
+        assignee: pickUser(row, "assignee_user"),
+        comments_count: row.comments_count,
+        closed_at: row.closed_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    };
+}
+
+function toDetailJSON(row, { group, membership, viewerId }) {
+    return {
+        ...toSummaryJSON(row),
+        content_md: row.content_md,
+        closed_by: pickUser(row, "closer_user"),
+        group: { id: group.id, name: group.name, archived: Boolean(group.archived_at) },
+        viewer_role: membership.role,
+        permissions: computePermissions(row, { group, membership, viewerId }),
+    };
+}
+
+// ---------- Permissões ----------
+
+function computePermissions(row, { group, membership, viewerId }) {
+    const role = membership.role;
+    const archived = Boolean(group.archived_at);
+    const open = row.status === "open";
+    const isAdmin = role === ROLES.ADMIN;
+    const isAuthorWriter = row.author_id === viewerId && authorization.hasMinRole(role, ROLES.WRITER);
+    const isAssignee = row.assignee_id === viewerId && authorization.hasMinRole(role, ROLES.COMMENTER);
+    const canManage = !archived && (isAdmin || isAuthorWriter || isAssignee);
+
+    return {
+        can_edit: !archived && open && (isAdmin || isAuthorWriter),
+        can_delete: !archived && (isAdmin || isAuthorWriter),
+        can_change_status: canManage,
+        can_assign: canManage && open,
+        can_comment: !archived && open && authorization.hasMinRole(role, ROLES.COMMENTER),
+        can_moderate_comments: !archived && isAdmin,
+    };
+}
+
+function assertPermission(allowed, { message, action }) {
+    if (!allowed) throw new ForbiddenError({ message, action });
+}
+
+// ---------- Acesso ----------
+
+// Discussão (não excluída) + acesso do usuário ao grupo dela. Quem não pode ver o grupo recebe o mesmo 404 de uma
+// discussão inexistente (não revela que ela existe). `forWrite` bloqueia grupo arquivado (403).
+async function loadWithAccess(userId, discussionId, { forWrite = false, client } = {}) {
+    if (!isUuid(discussionId)) throw discussionNotFound();
+
+    const run = client ? (query) => client.query(query) : (query) => database.query(query);
+    const result = await run({
+        text: `${DISCUSSION_SELECT} WHERE d.id = $1 AND d.deleted_at IS NULL;`,
+        values: [discussionId],
+    });
+    if (result.rowCount === 0) throw discussionNotFound();
+    const row = result.rows[0];
+
+    let access;
+    try {
+        access = await authorization.requireGroupAccess(userId, row.group_id, { allowArchived: true });
+    } catch (error) {
+        if (error instanceof NotFoundError) throw discussionNotFound();
+        throw error;
+    }
+
+    if (forWrite && access.group.archived_at) {
+        throw new ForbiddenError({
+            message: "Este grupo está arquivado e é somente leitura.",
+            action: "Um administrador precisa desarquivar o grupo antes de qualquer alteração.",
+        });
+    }
+
+    return { row, ...access };
+}
+
+// Responsável válido: membro ativo (não saiu, não suspenso) do grupo, conta ativa, papel Comentarista ou acima.
+async function assertEligibleAssignee(run, groupId, assigneeId) {
+    const invalid = new ValidationError({
+        message: "Responsável inválido.",
+        action: "Escolha um membro ativo do grupo com papel de Comentarista ou acima.",
+    });
+    if (!isUuid(assigneeId)) throw invalid;
+
+    const result = await run({
+        text: `
+            SELECT m.role
+            FROM memberships m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.group_id = $1 AND m.user_id = $2
+              AND m.left_at IS NULL AND m.suspended_at IS NULL
+              AND u.deleted_at IS NULL;
+        `,
+        values: [groupId, assigneeId],
+    });
+    if (result.rowCount === 0 || !authorization.hasMinRole(result.rows[0].role, ROLES.COMMENTER)) throw invalid;
+}
+
+// ---------- Leitura ----------
+
+function parsePositiveInt(value, fallback, { max } = {}) {
+    if (value === undefined || value === null || value === "") return fallback;
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+        throw new ValidationError({ message: "Parâmetro de paginação inválido.", action: "Use números inteiros a partir de 1." });
+    }
+    return max ? Math.min(parsed, max) : parsed;
+}
+
+function parseUserFilter(value, viewerId, label) {
+    if (value === undefined || value === null || value === "") return null;
+    if (value === "me") return viewerId;
+    if (!isUuid(value)) {
+        throw new ValidationError({ message: `Filtro de ${label} inválido.`, action: 'Use o id de um usuário ou "me".' });
+    }
+    return value;
+}
+
+function escapeLike(text) {
+    return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+// Lista as discussões do grupo. Filtros (todos opcionais):
+//   status: "open" | "closed" | "all" (padrão "all")
+//   assignee: uuid | "me" | "none"
+//   author: uuid | "me"
+//   q: busca por texto (título e conteúdo, em português; "#12" ou "12" também casa com o número)
+//   page (1+), per_page (1..100, padrão 20)
+async function listByGroup(viewerId, groupId, filters = {}) {
+    const { group, membership } = await authorization.requireGroupAccess(viewerId, groupId, { allowArchived: true });
+
+    const conditions = ["d.group_id = $1", "d.deleted_at IS NULL"];
+    const values = [group.id];
+    const param = (value) => {
+        values.push(value);
+        return `$${values.length}`;
+    };
+
+    const status = filters.status || "all";
+    if (status !== "all") conditions.push(`d.status = ${param(validateStatus(status))}`);
+
+    if (filters.assignee === "none") {
+        conditions.push("d.assignee_id IS NULL");
+    } else {
+        const assigneeId = parseUserFilter(filters.assignee, viewerId, "responsável");
+        if (assigneeId) conditions.push(`d.assignee_id = ${param(assigneeId)}`);
+    }
+
+    const authorId = parseUserFilter(filters.author, viewerId, "autor");
+    if (authorId) conditions.push(`d.author_id = ${param(authorId)}`);
+
+    let rankSelect = "0";
+    const q = typeof filters.q === "string" ? filters.q.trim().slice(0, 200) : "";
+    if (q) {
+        const tsQuery = param(q);
+        const like = param(`%${escapeLike(q)}%`);
+        const numberMatch = q.match(/^#?(\d{1,9})$/);
+        const numberCondition = numberMatch ? ` OR d.number = ${param(Number(numberMatch[1]))}` : "";
+        conditions.push(`(d.search_vector @@ websearch_to_tsquery('portuguese', ${tsQuery}) OR d.title ILIKE ${like} ESCAPE '\\'${numberCondition})`);
+        rankSelect = `ts_rank(d.search_vector, websearch_to_tsquery('portuguese', ${tsQuery}))`;
+    }
+
+    const page = parsePositiveInt(filters.page, 1);
+    const perPage = parsePositiveInt(filters.per_page, DEFAULT_PER_PAGE, { max: MAX_PER_PAGE });
+    const orderBy = q ? "rank DESC, d.updated_at DESC, d.number DESC" : "d.updated_at DESC, d.number DESC";
+
+    const result = await database.query({
+        text: `
+            ${DISCUSSION_SELECT.replace("SELECT", `SELECT count(*) OVER()::int AS total_count, ${rankSelect} AS rank,`)}
+            WHERE ${conditions.join(" AND ")}
+            ORDER BY ${orderBy}
+            LIMIT ${param(perPage)} OFFSET ${param((page - 1) * perPage)};
+        `,
+        values,
+    });
+
+    const total = result.rows[0]?.total_count ?? (page === 1 ? 0 : await countByGroup(group.id, conditions, values));
+
+    return {
+        group: { id: group.id, name: group.name, archived: Boolean(group.archived_at) },
+        viewer_role: membership.role,
+        permissions: {
+            can_create: !group.archived_at && authorization.hasMinRole(membership.role, ROLES.WRITER),
+        },
+        discussions: result.rows.map(toSummaryJSON),
+        pagination: {
+            page,
+            per_page: perPage,
+            total,
+            total_pages: Math.max(1, Math.ceil(total / perPage)),
+        },
+    };
+}
+
+// Total quando a página pedida está além do fim (sem linhas para ler o count(*) OVER()).
+async function countByGroup(groupId, conditions, values) {
+    const usedValues = values.slice(0, values.length - 2);
+    const result = await database.query({
+        text: `SELECT count(*)::int AS total FROM discussions d WHERE ${conditions.join(" AND ")};`,
+        values: usedValues,
+    });
+    return result.rows[0].total;
+}
+
+async function findOneForViewer(viewerId, discussionId) {
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId);
+    return toDetailJSON(row, { group, membership, viewerId });
+}
+
+// Membros que podem ser responsáveis (ativos, Comentarista+), para a UI escolher.
+async function listEligibleAssignees(viewerId, groupId) {
+    const { group } = await authorization.requireGroupAccess(viewerId, groupId, { allowArchived: true });
+    const result = await database.query({
+        text: `
+            SELECT m.role, ${USER_COLUMNS("u", "member")}
+            FROM memberships m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.group_id = $1
+              AND m.left_at IS NULL AND m.suspended_at IS NULL
+              AND u.deleted_at IS NULL
+              AND m.role IN ('commenter', 'writer', 'admin')
+            ORDER BY lower(u.name), lower(u.username);
+        `,
+        values: [group.id],
+    });
+    return result.rows.map((row) => ({ user: pickUser(row, "member"), role: row.role }));
+}
+
+// ---------- Escrita ----------
+
+async function create(viewerId, groupId, input = {}) {
+    const { group, membership } = await authorization.requireGroupAccess(viewerId, groupId, { minRole: ROLES.WRITER });
+    const title = validateTitle(input.title);
+    const content = validateContent(input.content_md);
+    const assigneeId = input.assignee_id ?? null;
+
+    const discussionId = await database.transaction(async (client) => {
+        const run = (query) => client.query(query);
+        if (assigneeId !== null) await assertEligibleAssignee(run, group.id, assigneeId);
+
+        // Trava a linha do grupo até o COMMIT: criações simultâneas recebem números seguidos, sem repetir.
+        const counter = await client.query({
+            text: `
+                UPDATE groups SET last_discussion_number = last_discussion_number + 1
+                WHERE id = $1 AND deleted_at IS NULL AND archived_at IS NULL
+                RETURNING last_discussion_number;
+            `,
+            values: [group.id],
+        });
+        if (counter.rowCount === 0) {
+            throw new ForbiddenError({
+                message: "Não é possível criar discussões neste grupo agora.",
+                action: "O grupo foi arquivado ou excluído. Atualize a página.",
+            });
+        }
+
+        const inserted = await client.query({
+            text: `
+                INSERT INTO discussions (group_id, number, author_id, assignee_id, title, content_md)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                RETURNING id;
+            `,
+            values: [group.id, counter.rows[0].last_discussion_number, viewerId, assigneeId, title, content],
+        });
+        return inserted.rows[0].id;
+    });
+
+    const { row } = await loadWithAccess(viewerId, discussionId);
+    return toDetailJSON(row, { group, membership, viewerId });
+}
+
+async function update(viewerId, discussionId, input = {}) {
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    const permissions = computePermissions(row, { group, membership, viewerId });
+
+    if (row.status === "closed") throw readOnlyClosed();
+    assertPermission(permissions.can_edit, {
+        message: "Você não pode editar esta discussão.",
+        action: "Só o autor (com papel de Escritor) ou um Administrador do grupo pode editar.",
+    });
+
+    const hasTitle = input.title !== undefined;
+    const hasContent = input.content_md !== undefined;
+    if (!hasTitle && !hasContent) {
+        throw new ValidationError({ message: "Nada para alterar.", action: "Envie `title` e/ou `content_md`." });
+    }
+
+    await database.query({
+        text: `
+            UPDATE discussions
+            SET title = COALESCE($2, title), content_md = COALESCE($3, content_md), updated_at = now()
+            WHERE id = $1;
+        `,
+        values: [row.id, hasTitle ? validateTitle(input.title) : null, hasContent ? validateContent(input.content_md) : null],
+    });
+
+    return findOneForViewer(viewerId, row.id);
+}
+
+async function remove(viewerId, discussionId) {
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    const permissions = computePermissions(row, { group, membership, viewerId });
+    assertPermission(permissions.can_delete, {
+        message: "Você não pode excluir esta discussão.",
+        action: "Só o autor (com papel de Escritor) ou um Administrador do grupo pode excluir.",
+    });
+
+    await database.query({
+        text: "UPDATE discussions SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL;",
+        values: [row.id],
+    });
+}
+
+async function setStatus(viewerId, discussionId, status) {
+    validateStatus(status);
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    const permissions = computePermissions(row, { group, membership, viewerId });
+    assertPermission(permissions.can_change_status, {
+        message: status === "closed" ? "Você não pode fechar esta discussão." : "Você não pode reabrir esta discussão.",
+        action: "Só o Administrador do grupo, o autor (Escritor) ou o responsável pela discussão podem fazer isso.",
+    });
+
+    if (row.status !== status) {
+        await database.query({
+            text: `
+                UPDATE discussions
+                SET status = $2::varchar,
+                    closed_at = CASE WHEN $2::varchar = 'closed' THEN now() ELSE NULL END,
+                    closed_by = CASE WHEN $2::varchar = 'closed' THEN $3::uuid ELSE NULL END,
+                    updated_at = now()
+                WHERE id = $1;
+            `,
+            values: [row.id, status, viewerId],
+        });
+    }
+
+    return findOneForViewer(viewerId, row.id);
+}
+
+async function setAssignee(viewerId, discussionId, assigneeId) {
+    if (assigneeId !== null && typeof assigneeId !== "string") {
+        throw new ValidationError({ message: "Responsável inválido.", action: "Envie `assignee_id` com o id de um membro, ou null para remover." });
+    }
+
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    if (row.status === "closed") throw readOnlyClosed();
+
+    const permissions = computePermissions(row, { group, membership, viewerId });
+    assertPermission(permissions.can_assign, {
+        message: "Você não pode trocar o responsável desta discussão.",
+        action: "Só o Administrador do grupo, o autor (Escritor) ou o responsável atual podem fazer isso.",
+    });
+
+    if (assigneeId !== null) await assertEligibleAssignee((query) => database.query(query), group.id, assigneeId);
+
+    await database.query({
+        text: "UPDATE discussions SET assignee_id = $2, updated_at = now() WHERE id = $1;",
+        values: [row.id, assigneeId],
+    });
+
+    return findOneForViewer(viewerId, row.id);
+}
+
+const discussion = {
+    TITLE_MAX_LENGTH,
+    CONTENT_MAX_LENGTH,
+    STATUSES,
+    loadWithAccess,
+    computePermissions,
+    pickUser,
+    USER_COLUMNS,
+    listByGroup,
+    listEligibleAssignees,
+    findOneForViewer,
+    create,
+    update,
+    remove,
+    setStatus,
+    setAssignee,
+};
+
+export default discussion;
