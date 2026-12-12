@@ -1,7 +1,8 @@
 "use client";
 
 import { FormControl, Textarea } from "@primer/react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import MarkdownToolbar, { runFormatAction, shortcutAction, useIsMac } from "components/markdown/MarkdownToolbar";
 import MarkdownView from "components/markdown/MarkdownView";
 
 const TABS = [
@@ -10,7 +11,9 @@ const TABS = [
 ];
 
 /**
- * Editor de Markdown com abas Escrever / Visualizar (a visualização renderiza Mermaid). Componente controlado.
+ * Editor de Markdown com abas Escrever / Visualizar (a visualização renderiza Mermaid) e barra de formatação
+ * (título, negrito, itálico, citação, código, link, listas, diagrama Mermaid) com atalhos de teclado — ver
+ * MarkdownToolbar. Componente controlado.
  *
  *   <MarkdownEditor
  *       label="Conteúdo"
@@ -50,6 +53,12 @@ export default function MarkdownEditor({
     const baseId = useId();
     const fieldId = id ?? `${baseId}-field`;
     const showWrite = tab === "write";
+    const textareaRef = useRef(null);
+    const isMac = useIsMac();
+
+    function format(action) {
+        runFormatAction(textareaRef.current, action, onChange);
+    }
 
     function onTabKeyDown(event) {
         if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -63,6 +72,13 @@ export default function MarkdownEditor({
         if (onSubmitShortcut && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             onSubmitShortcut();
+            return;
+        }
+
+        const action = shortcutAction(event, isMac);
+        if (action) {
+            event.preventDefault();
+            format(action);
         }
     }
 
@@ -71,35 +87,44 @@ export default function MarkdownEditor({
             <FormControl.Label visuallyHidden={hideLabel}>{label}</FormControl.Label>
 
             <div className="w-full overflow-hidden rounded-lg border border-border-strong bg-surface focus-within:border-accent">
-                <div role="tablist" aria-label={`Modo do editor: ${label}`} className="flex gap-1 border-b border-border bg-surface-2 px-2 pt-1.5">
-                    {TABS.map((t) => {
-                        const selected = tab === t.id;
-                        return (
-                            <button
-                                key={t.id}
-                                id={`${baseId}-tab-${t.id}`}
-                                type="button"
-                                role="tab"
-                                aria-selected={selected}
-                                aria-controls={`${baseId}-panel-${t.id}`}
-                                tabIndex={selected ? 0 : -1}
-                                onClick={() => setTab(t.id)}
-                                onKeyDown={onTabKeyDown}
-                                disabled={disabled}
-                                className={`-mb-px cursor-pointer rounded-t-md border border-b-0 px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-not-allowed ${
-                                    selected ? "border-border bg-surface text-fg" : "border-transparent text-muted hover:text-fg"
-                                }`}
-                            >
-                                {t.label}
-                            </button>
-                        );
-                    })}
+                {/* Abas à esquerda e barra de formatação à direita; no celular a barra sobe para uma linha própria. */}
+                <div className="flex flex-col-reverse gap-1 border-b border-border bg-surface-2 px-2 pt-1.5 sm:flex-row sm:items-end sm:justify-between">
+                    <div role="tablist" aria-label={`Modo do editor: ${label}`} className="flex gap-1">
+                        {TABS.map((t) => {
+                            const selected = tab === t.id;
+                            return (
+                                <button
+                                    key={t.id}
+                                    id={`${baseId}-tab-${t.id}`}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    aria-controls={`${baseId}-panel-${t.id}`}
+                                    tabIndex={selected ? 0 : -1}
+                                    onClick={() => setTab(t.id)}
+                                    onKeyDown={onTabKeyDown}
+                                    disabled={disabled}
+                                    className={`-mb-px cursor-pointer rounded-t-md border border-b-0 px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-not-allowed ${
+                                        selected ? "border-border bg-surface text-fg" : "border-transparent text-muted hover:text-fg"
+                                    }`}
+                                >
+                                    {t.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {showWrite && (
+                        <div className="pb-1">
+                            <MarkdownToolbar onAction={format} disabled={disabled} label={`Formatação: ${label}`} />
+                        </div>
+                    )}
                 </div>
 
                 <div role="tabpanel" id={`${baseId}-panel-write`} aria-labelledby={`${baseId}-tab-write`} hidden={!showWrite} className="p-2">
                     {/* O FormControl do Primer só liga label/legenda a um campo que seja filho direto; aqui o campo fica
                         dentro da aba, então id, required e aria-describedby são ligados à mão (mesmos ids do Primer). */}
                     <Textarea
+                        ref={textareaRef}
                         block
                         id={fieldId}
                         required={required}
