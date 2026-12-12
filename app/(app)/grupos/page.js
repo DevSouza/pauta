@@ -69,7 +69,8 @@ function GroupCard({ group }) {
     return (
         <Link
             href={`/grupos/${group.id}`}
-            className={`card card-hover flex h-full flex-col gap-3 p-5 focus-visible:outline-2 ${group.archived_at ? "opacity-80" : ""}`}
+            // no-underline!: o Primer sublinha todo link no hover com uma regra que vence as utilitárias sem o "!".
+            className={`card card-hover flex h-full flex-col gap-3 p-5 no-underline! focus-visible:outline-2 ${group.archived_at ? "opacity-80" : ""}`}
         >
             <div className="flex items-start justify-between gap-3">
                 <h2 className="min-w-0 text-lg leading-snug break-words">{group.name}</h2>
