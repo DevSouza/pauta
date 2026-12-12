@@ -1,0 +1,54 @@
+# DESENVOLVIMENTO -- infra local do Pauta. O app (Next.js) roda no host com `npm run dev`.
+#
+#   npm run services:up      sobe e espera o banco ficar saudável
+#   npm run services:stop    para os containers (mantém os dados)
+#   npm run services:down    remove os containers (mantém o volume do banco)
+#   npm run services:reset   remove containers E volume -- banco zerado no próximo up
+#
+# Em produção nada disto sobe: o banco é o Neon e o e-mail é o Resend (ver proposta.md, seção 6).
+#
+# Nome do projeto Compose fixo: sem ele o nome viria da pasta ("infra") e colidiria com outro projeto que também tenha infra/,
+# que passaria a ser "o mesmo projeto" e teria os containers substituídos.
+# Portas diferentes fora do padrão para não colidir com outros serviços locais.
+name: pauta
+
+services:
+    database:
+        # Mesma versão maior do Postgres usada no Neon (17), para não depender de recurso que lá não existe.
+        image: "postgres:17.5-alpine"
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: "local_user"
+            POSTGRES_PASSWORD: "local_password"
+            POSTGRES_DB: "pauta"
+        ports:
+            - "5435:5432"
+        volumes:
+            - database-data:/var/lib/postgresql/data
+            # Roda só na primeira vez (volume vazio): cria o banco `pauta_test`, separado do de desenvolvimento.
+            - ./database/init:/docker-entrypoint-initdb.d:ro
+        healthcheck:
+            # -h 127.0.0.1: durante o initdb o servidor temporário só escuta no socket Unix; sem o -h o healthcheck
+            # passaria antes de o banco de verdade estar no ar.
+            test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    # Captura todo e-mail enviado pelo app (confirmação de cadastro, recuperação de senha, convites, troca de e-mail).
+    # Nada sai para a internet. Caixa de entrada em http://localhost:8026.
+    # Mailpit em vez do mailcatcher: é mantido ativamente e tem API HTTP, útil para testes e2e lerem o link
+    # de confirmação direto da caixa de entrada.
+    mail:
+        image: "axllent/mailpit:v1.27"
+        restart: unless-stopped
+        environment:
+            MP_SMTP_AUTH_ACCEPT_ANY: "1"
+            MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+            MP_MAX_MESSAGES: "1000"
+        ports:
+            - "1026:1025" # SMTP
+            - "8026:8025" # caixa de entrada (navegador) e API
+
+volumes:
+    database-data:

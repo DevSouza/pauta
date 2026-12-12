@@ -1,0 +1,365 @@
+@import "@primer/primitives/dist/css/primitives.css" layer(base);
+@import "@primer/primitives/dist/css/functional/themes/light.css" layer(base);
+@import "@primer/primitives/dist/css/functional/themes/dark.css" layer(base);
+
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where([data-color-mode="dark"], [data-color-mode="dark"] *));
+
+/*
+ * Base de estilos -- mesma identidade do devsouza.com.br: neutros "zinc"
+ * + um único azul de destaque, Inter no texto, Space Grotesk nos títulos, JetBrains Mono em números/código. As fontes
+ * chegam como variáveis CSS (--font-inter, --font-grotesk, --font-jetbrains) definidas no <html> por app/layout.js
+ * (next/font).
+ *
+ * Tokens semânticos (--bg, --surface, --fg, ...) são a única fonte das cores: tanto as classes do Tailwind
+ * (bg-surface, text-muted, ...) quanto os tokens funcionais do Primer (--bgColor-default, --button-primary-*, ...,
+ * remapeados mais abaixo) leem daqui -- assim um componente do Primer e uma div com Tailwind lado a lado nunca
+ * divergem de tom.
+ */
+@theme inline {
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+    --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-fg: var(--fg);
+    --color-fg-soft: var(--fg-soft);
+    --color-muted: var(--muted);
+    --color-accent: var(--accent);
+    --color-brand: var(--brand);
+}
+
+@theme {
+    --color-w: #fff;
+    --color-c12: #1d4ed8;
+
+    --color-primary-50: #eff6ff;
+    --color-primary-100: #dbeafe;
+    --color-primary-200: #bfdbfe;
+    --color-primary-300: #93c5fd;
+    --color-primary-400: #60a5fa;
+    --color-primary-500: #3b82f6;
+    --color-primary-600: #2563eb;
+    --color-primary-700: #1d4ed8;
+    --color-primary-800: #1e40af;
+    --color-primary-900: #1e3a8a;
+    --color-primary-950: #172554;
+
+    /* `gray-*` (o cinza azulado padrão do Tailwind, usado em centenas de classes) vira o mesmo zinc neutro da
+       paleta -- muda o tom do sistema inteiro sem reescrever cada className. */
+    --color-gray-50: oklch(98.5% 0 0);
+    --color-gray-100: oklch(96.7% 0.001 286.375);
+    --color-gray-200: oklch(92% 0.004 286.32);
+    --color-gray-300: oklch(87.1% 0.006 286.286);
+    --color-gray-400: oklch(70.5% 0.015 286.067);
+    --color-gray-500: oklch(55.2% 0.016 285.938);
+    --color-gray-600: oklch(44.2% 0.017 285.786);
+    --color-gray-700: oklch(37% 0.013 285.805);
+    --color-gray-800: oklch(27.4% 0.006 286.033);
+    --color-gray-900: oklch(21% 0.006 285.885);
+    --color-gray-950: oklch(14.1% 0.005 285.823);
+
+    --shadow-card: 0 1px 2px 0 rgb(9 9 11 / 0.04), 0 1px 3px 0 rgb(9 9 11 / 0.04);
+}
+
+/*
+ * Paleta. `[data-color-mode]` (e não `:root`) porque o Primer marca tanto o <html> quanto a div do próprio
+ * ThemeProvider (ver hooks/useColorMode.js e app/layout.js) e redeclara os tokens nos dois -- declarando no mesmo seletor, o valor
+ * daqui vence (CSS fora de @layer ganha do Primer, importado em layer(base)).
+ * Contrastes (WCAG AA): fg/bg > 15:1 · muted/bg > 6:1 · branco/brand > 6:1, nos dois temas.
+ */
+[data-color-mode="light"] {
+    --bg: #f8f8f9;
+    --surface: #ffffff;
+    --surface-2: #f4f4f5;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --fg: #09090b;
+    --fg-soft: #27272a;
+    --muted: #52525b;
+    --accent: #1d4ed8;
+    --brand: #1d4ed8;
+    --brand-hover: #1e40af;
+    --brand-active: #1e3a8a;
+    --shadow-color: 240 6% 10%;
+    --shadow-strength: 0.08;
+}
+
+[data-color-mode="dark"] {
+    --bg: #09090b;
+    --surface: #131316;
+    --surface-2: #1c1c20;
+    --border: #27272a;
+    --border-strong: #3f3f46;
+    --fg: #fafafa;
+    --fg-soft: #d4d4d8;
+    --muted: #a1a1aa;
+    --accent: #60a5fa;
+    --brand: #2563eb;
+    --brand-hover: #3b82f6;
+    --brand-active: #1d4ed8;
+    --shadow-color: 0 0% 0%;
+    --shadow-strength: 0.5;
+}
+
+/* Tokens funcionais do Primer apontando para a paleta acima. */
+[data-color-mode],
+[data-color-mode] ::backdrop {
+    --fontStack-system: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --fontStack-sansSerif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --fontStack-sansSerifDisplay: var(--font-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+    --fontStack-monospace: var(--font-jetbrains), ui-monospace, monospace;
+
+    --borderRadius-small: 0.25rem;
+    --borderRadius-medium: 0.5rem;
+    --borderRadius-large: 0.875rem;
+    --borderRadius-default: var(--borderRadius-medium);
+
+    --bgColor-default: var(--surface);
+    --bgColor-muted: var(--surface-2);
+    --bgColor-inset: var(--bg);
+    --fgColor-default: var(--fg);
+    --fgColor-muted: var(--muted);
+    --fgColor-accent: var(--accent);
+    --fgColor-link: var(--accent);
+    --borderColor-default: var(--border);
+    --borderColor-muted: var(--border);
+    --borderColor-emphasis: var(--border-strong);
+    --borderColor-accent-emphasis: var(--accent);
+    --bgColor-accent-emphasis: var(--brand);
+    --bgColor-accent-muted: color-mix(in oklab, var(--accent) 12%, transparent);
+    --borderColor-accent-muted: color-mix(in oklab, var(--accent) 35%, transparent);
+    --focus-outlineColor: var(--accent);
+
+    --control-bgColor-rest: var(--surface);
+    --control-bgColor-hover: var(--surface-2);
+    --control-bgColor-active: color-mix(in oklab, var(--fg) 8%, var(--surface));
+    --control-bgColor-selected: var(--surface);
+    --control-borderColor-rest: var(--border-strong);
+    --control-borderColor-emphasis: var(--muted);
+    --control-transparent-bgColor-hover: color-mix(in oklab, var(--fg) 6%, transparent);
+    --control-transparent-bgColor-active: color-mix(in oklab, var(--fg) 10%, transparent);
+    --control-transparent-bgColor-selected: color-mix(in oklab, var(--fg) 8%, transparent);
+    --control-checked-bgColor-rest: var(--brand);
+    --control-checked-bgColor-hover: var(--brand-hover);
+    --control-checked-bgColor-active: var(--brand-active);
+    --control-checked-borderColor-rest: var(--brand);
+    --control-checked-borderColor-hover: var(--brand-hover);
+    --control-checked-borderColor-active: var(--brand-active);
+    --controlTrack-bgColor-rest: var(--surface-2);
+    --controlTrack-bgColor-hover: color-mix(in oklab, var(--fg) 8%, var(--surface));
+    --controlTrack-borderColor-rest: var(--border);
+    --controlKnob-bgColor-rest: var(--surface);
+    --controlKnob-borderColor-rest: var(--border-strong);
+
+    --button-default-shadow-resting: 0 1px 0 0 rgb(var(--shadow-color) / 0.03);
+    --button-primary-bgColor-rest: var(--brand);
+    --button-primary-bgColor-hover: var(--brand-hover);
+    --button-primary-bgColor-active: var(--brand-active);
+    --button-primary-bgColor-disabled: color-mix(in oklab, var(--brand) 45%, var(--surface));
+    --button-primary-borderColor-rest: transparent;
+    --button-primary-borderColor-hover: transparent;
+    --button-primary-borderColor-active: transparent;
+    --button-primary-borderColor-disabled: transparent;
+    --button-primary-fgColor-rest: #ffffff;
+    --button-primary-fgColor-disabled: rgb(255 255 255 / 0.8);
+    --button-primary-iconColor-rest: #ffffff;
+
+    /* Header translúcido do Primer: o CSS do Primer aplica essa variável sem @layer, então uma classe bg-* do
+       Tailwind no <Header> perderia -- a cor tem que vir por aqui. */
+    --header-bgColor: color-mix(in oklab, var(--bg) 82%, transparent);
+    --header-fgColor-default: var(--fg-soft);
+    --header-fgColor-logo: var(--fg);
+    --header-borderColor-divider: var(--border);
+
+    --overlay-bgColor: var(--surface);
+    --overlay-borderColor: var(--border);
+    --overlay-backdrop-bgColor: rgb(9 9 11 / 0.45);
+
+    --shadow-resting-xsmall: 0 1px 1px 0 hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.5));
+    --shadow-resting-small:
+        0 1px 2px 0 hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.6)),
+        0 1px 3px 0 hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.4));
+    --shadow-resting-medium:
+        0 2px 4px -1px hsl(var(--shadow-color) / var(--shadow-strength)), 0 4px 12px -2px hsl(var(--shadow-color) / var(--shadow-strength));
+    --shadow-floating-small: 0 0 0 1px var(--border), 0 8px 24px -6px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.6));
+    --shadow-floating-medium: 0 0 0 1px var(--border), 0 16px 40px -12px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 2.2));
+    --shadow-floating-large: 0 0 0 1px var(--border), 0 32px 72px -16px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 3));
+    --shadow-floating-xlarge: 0 0 0 1px var(--border), 0 48px 100px -20px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 3.5));
+}
+
+@layer base {
+    /* Tailwind 4 trocou a cor de borda padrão por `currentcolor`; aqui ela segue o tema (antes ficava gray-200
+       fixo, claro demais no escuro). */
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--border, currentcolor);
+    }
+
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        background-color: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+
+    h1,
+    h2,
+    h3 {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
+        color: var(--fg);
+    }
+
+    /* Peso padrão dos títulos -- a maioria das páginas escreve só `<h1 className="text-3xl">`; quem passa um
+       font-* explícito continua mandando (utilitários vêm depois de base). */
+    h1 {
+        font-weight: 700;
+    }
+
+    h2,
+    h3 {
+        font-weight: 600;
+    }
+
+    ::selection {
+        background: color-mix(in oklab, var(--accent) 28%, transparent);
+    }
+
+    :focus-visible {
+        outline-color: var(--accent);
+    }
+}
+
+/* Algarismos de mesma largura em valores e tabelas -- colunas de dinheiro alinham. */
+[class*="prc-src-BaseStyles-"],
+body {
+    font-feature-settings:
+        "cv11" 1,
+        "ss01" 1;
+}
+
+/* ---------- Utilitários de composição (mesmos nomes do devsouza.com.br) ---------- */
+@utility card {
+    @apply rounded-2xl border border-border bg-surface shadow-card;
+}
+
+@utility card-hover {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md;
+}
+
+@utility chip {
+    @apply inline-flex items-center rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-fg-soft;
+}
+
+/* Botões "de marketing" (landing, telas públicas). Dentro do app, use o <Button> do Primer, já tematizado. */
+@utility btn-primary {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:brightness-110 active:brightness-95;
+}
+
+@utility btn-secondary {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-border-strong hover:bg-surface-2;
+}
+
+@utility eyebrow {
+    @apply text-xs font-semibold tracking-[0.08em] text-muted uppercase;
+}
+
+@utility tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Fundo do hero da landing e das telas de autenticação: brilho azul vindo do topo + grade pontilhada que some nas
+   bordas. O elemento pai precisa de `relative isolate overflow-hidden`. */
+.auth-backdrop {
+    position: absolute;
+    inset: -1rem;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(60% 50% at 50% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%),
+        radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--fg) 12%, transparent) 1px, transparent 0) 0 0 / 22px 22px;
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 35%, #000 40%, transparent 100%);
+}
+
+/* ---------- Animações (desligadas com "reduzir movimento") ---------- */
+@keyframes enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .toast-in {
+        animation: toast-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    /* Entrada em cascata: <div class="enter" style="--d: 60ms"> */
+    .enter {
+        animation: enter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: var(--d, 0ms);
+    }
+}
+
+/* ---------- Ajustes nos componentes do Primer ---------- */
+
+/* Tabelas: cabeçalho discreto em caixa-alta, linhas com hover suave, borda/raio iguais aos cards. */
+/* Seletores por prefixo: o sufixo do nome de classe é hash de build do Primer e muda entre versões. */
+[class*="prc-DataTable-Table-"] {
+    font-variant-numeric: tabular-nums;
+}
+[class*="prc-DataTable-TableHeader-"] {
+    font-size: 0.75rem !important;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted) !important;
+}
+[class*="prc-DataTable-TableBody-"] [class*="prc-DataTable-TableRow-"]:hover [class*="prc-DataTable-TableCell-"] {
+    background-color: color-mix(in oklab, var(--fg) 3%, var(--surface));
+}
+
+/* Diálogos: fundo desfocado atrás. */
+[class*="prc-Dialog-Backdrop"] {
+    backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
