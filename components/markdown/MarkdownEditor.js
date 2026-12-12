@@ -1,0 +1,142 @@
+"use client";
+
+import { FormControl, Textarea } from "@primer/react";
+import { useId, useState } from "react";
+import MarkdownView from "components/markdown/MarkdownView";
+
+const TABS = [
+    { id: "write", label: "Escrever" },
+    { id: "preview", label: "Visualizar" },
+];
+
+/**
+ * Editor de Markdown com abas Escrever / Visualizar (a visualização renderiza Mermaid). Componente controlado.
+ *
+ *   <MarkdownEditor
+ *       label="Conteúdo"
+ *       value={content}
+ *       onChange={setContent}
+ *       characterLimit={20000}
+ *       required
+ *       validationMessage={fieldError}
+ *   />
+ *
+ * Props:
+ * - `value`, `onChange(text)`: texto atual e callback (recebe a string, não o evento).
+ * - `label` (obrigatório para acessibilidade), `hideLabel` para escondê-lo visualmente.
+ * - `name`, `placeholder`, `required`, `disabled`, `autoFocus`, `minHeight` (px, padrão 200).
+ * - `characterLimit`: mostra o contador do Primer e marca o campo quando passa do limite.
+ * - `caption`: texto de ajuda (padrão: dica de Markdown e Mermaid). `validationMessage`: erro do campo.
+ * - `onSubmitShortcut`: chamado com Ctrl/Cmd+Enter (ex.: enviar comentário).
+ */
+export default function MarkdownEditor({
+    value,
+    onChange,
+    label,
+    hideLabel = false,
+    name,
+    placeholder = "Escreva em Markdown…",
+    required = false,
+    disabled = false,
+    autoFocus = false,
+    minHeight = 200,
+    characterLimit,
+    caption = "Aceita Markdown e diagramas em blocos ```mermaid.",
+    validationMessage,
+    onSubmitShortcut,
+    id,
+}) {
+    const [tab, setTab] = useState("write");
+    const baseId = useId();
+    const fieldId = id ?? `${baseId}-field`;
+    const showWrite = tab === "write";
+
+    function onTabKeyDown(event) {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        const next = tab === "write" ? "preview" : "write";
+        setTab(next);
+        document.getElementById(`${baseId}-tab-${next}`)?.focus();
+    }
+
+    function onKeyDown(event) {
+        if (onSubmitShortcut && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            onSubmitShortcut();
+        }
+    }
+
+    return (
+        <FormControl id={fieldId} required={required} disabled={disabled}>
+            <FormControl.Label visuallyHidden={hideLabel}>{label}</FormControl.Label>
+
+            <div className="w-full overflow-hidden rounded-lg border border-border-strong bg-surface focus-within:border-accent">
+                <div role="tablist" aria-label={`Modo do editor: ${label}`} className="flex gap-1 border-b border-border bg-surface-2 px-2 pt-1.5">
+                    {TABS.map((t) => {
+                        const selected = tab === t.id;
+                        return (
+                            <button
+                                key={t.id}
+                                id={`${baseId}-tab-${t.id}`}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                aria-controls={`${baseId}-panel-${t.id}`}
+                                tabIndex={selected ? 0 : -1}
+                                onClick={() => setTab(t.id)}
+                                onKeyDown={onTabKeyDown}
+                                disabled={disabled}
+                                className={`-mb-px cursor-pointer rounded-t-md border border-b-0 px-3 py-1.5 text-[13px] font-semibold transition disabled:cursor-not-allowed ${
+                                    selected ? "border-border bg-surface text-fg" : "border-transparent text-muted hover:text-fg"
+                                }`}
+                            >
+                                {t.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div role="tabpanel" id={`${baseId}-panel-write`} aria-labelledby={`${baseId}-tab-write`} hidden={!showWrite} className="p-2">
+                    {/* O FormControl do Primer só liga label/legenda a um campo que seja filho direto; aqui o campo fica
+                        dentro da aba, então id, required e aria-describedby são ligados à mão (mesmos ids do Primer). */}
+                    <Textarea
+                        block
+                        id={fieldId}
+                        required={required}
+                        disabled={disabled}
+                        aria-invalid={validationMessage ? true : undefined}
+                        aria-describedby={
+                            [validationMessage && `${fieldId}-validationMessage`, caption && `${fieldId}-caption`].filter(Boolean).join(" ") ||
+                            undefined
+                        }
+                        name={name}
+                        value={value}
+                        onChange={(event) => onChange?.(event.target.value)}
+                        onKeyDown={onKeyDown}
+                        placeholder={placeholder}
+                        autoFocus={autoFocus}
+                        resize="vertical"
+                        minHeight={minHeight}
+                        characterLimit={characterLimit}
+                        validationStatus={validationMessage ? "error" : undefined}
+                        className="font-mono text-[13px]"
+                    />
+                </div>
+
+                <div
+                    role="tabpanel"
+                    id={`${baseId}-panel-preview`}
+                    aria-labelledby={`${baseId}-tab-preview`}
+                    hidden={showWrite}
+                    className="overflow-y-auto px-4 py-3"
+                    style={{ minHeight }}
+                >
+                    {!showWrite && <MarkdownView content={value} emptyText="Nada para visualizar ainda." />}
+                </div>
+            </div>
+
+            {caption && <FormControl.Caption>{caption}</FormControl.Caption>}
+            {validationMessage && <FormControl.Validation variant="error">{validationMessage}</FormControl.Validation>}
+        </FormControl>
+    );
+}

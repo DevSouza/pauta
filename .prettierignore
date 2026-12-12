@@ -5,3 +5,6 @@ package-lock.json
 proposta.md
 proposta.original.md
 landing-page.html
+.next-test-*
+.test-logs
+.jest-cache

@@ -11,6 +11,8 @@
         "dev": "npm run services:up && npm run migrations:up && next dev",
         "build": "next build",
         "start": "next start",
+        "test": "node scripts/test.mjs",
+        "test:watch": "node scripts/test.mjs --watchAll",
         "migrations:create": "node-pg-migrate -m infra/migrations create",
         "migrations:up": "node-pg-migrate -m infra/migrations --envPath .env.development -d DIRECT_URL up",
         "migrations:deploy": "node-pg-migrate -m infra/migrations -d DIRECT_URL up",
@@ -53,5 +55,8 @@
         "postcss": "8.5.28",
         "prettier": "3.9.6",
         "tailwindcss": "^4.3.3"
+    },
+    "overrides": {
+        "@github/mini-throttle": "2.1.1"
     }
 }

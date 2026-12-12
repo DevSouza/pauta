@@ -102,3 +102,17 @@ export class MethodNotAllowedError extends PublicError {
         });
     }
 }
+
+export class TooManyRequestsError extends PublicError {
+    constructor({ cause, message, action, retryAfterSeconds } = {}) {
+        super({
+            name: "TooManyRequestsError",
+            message: message || "Muitas tentativas em pouco tempo.",
+            action: action || "Aguarde alguns minutos e tente novamente.",
+            statusCode: 429,
+            cause,
+        });
+        // Vai no header Retry-After (infra/controller.js), não no corpo.
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
+}

@@ -27,3 +27,8 @@ npm-debug.log*
 
 # vercel
 .vercel
+
+# testes (next dev por slot)
+/.next-test-*/
+/.test-logs/
+/.jest-cache/

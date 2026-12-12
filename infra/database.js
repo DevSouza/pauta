@@ -36,7 +36,12 @@ async function getNewClient({ connectionString = process.env.DATABASE_URL } = {}
 // Executa `callback(client)` dentro de BEGIN/COMMIT, com ROLLBACK se algo falhar. Use quando várias escritas precisam
 // acontecer juntas (ex.: exclusão definitiva de um grupo da lixeira, reativação de conta).
 async function transaction(callback) {
-    const client = await getNewClient();
+    let client;
+    try {
+        client = await getNewClient();
+    } catch (error) {
+        throw new ServiceError({ message: "Erro na conexão com o banco.", cause: error });
+    }
 
     try {
         await client.query("BEGIN");
@@ -51,10 +56,21 @@ async function transaction(callback) {
     }
 }
 
+// Erros do Postgres chegam embrulhados em ServiceError (por query()) ou crus (dentro de transaction()). Estas
+// funções olham o código original nos dois casos.
+// 23505 = unique_violation. Use para transformar e-mail/username duplicado (corrida entre requisições) em
+// ValidationError, opcionalmente filtrando pelo nome do índice/constraint.
+function isUniqueViolation(error, constraint) {
+    const pgError = error?.code ? error : error?.cause;
+    if (pgError?.code !== "23505") return false;
+    return constraint ? pgError.constraint === constraint : true;
+}
+
 const database = {
     query,
     getNewClient,
     transaction,
+    isUniqueViolation,
 };
 
 export default database;

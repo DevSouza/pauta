@@ -3,7 +3,7 @@ import prettierConfig from "eslint-config-prettier";
 
 const config = [
     {
-        ignores: [".next/**", "node_modules/**"],
+        ignores: [".next/**", ".next-test-*/**", ".jest-cache/**", ".test-logs/**", "node_modules/**"],
     },
     ...nextCoreWebVitals,
     prettierConfig,
