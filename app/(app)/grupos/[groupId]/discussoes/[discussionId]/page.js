@@ -42,6 +42,11 @@ export default function DiscussionPage() {
         await Promise.all([mutateDiscussion(), mutateComments()]);
     }
 
+    // Fechar ou reabrir: usado pelo botão da lateral e pelo botão ao lado de "Comentar".
+    function changeStatus(status) {
+        return run("status", () => api(`/api/v1/discussions/${discussionId}/status`, { method: "PATCH", body: { status } }));
+    }
+
     async function run(kind, request) {
         setBusy(kind);
         setActionError(null);
@@ -184,14 +189,7 @@ export default function DiscussionPage() {
                                     block
                                     leadingVisual={isClosed ? IssueReopenedIcon : CheckCircleIcon}
                                     loading={busy === "status"}
-                                    onClick={() =>
-                                        run("status", () =>
-                                            api(`/api/v1/discussions/${discussion.id}/status`, {
-                                                method: "PATCH",
-                                                body: { status: isClosed ? "open" : "closed" },
-                                            }),
-                                        )
-                                    }
+                                    onClick={() => changeStatus(isClosed ? "open" : "closed")}
                                 >
                                     {isClosed ? "Reabrir discussão" : "Fechar discussão"}
                                 </Button>
@@ -231,7 +229,25 @@ export default function DiscussionPage() {
                 )}
                 {comments?.length === 0 && <p className="text-sm text-muted">Ninguém comentou ainda.</p>}
 
-                {permissions.can_comment && <CommentComposer discussionId={discussion.id} onCreated={refreshAll} />}
+                {permissions.can_comment && (
+                    <CommentComposer
+                        discussionId={discussion.id}
+                        onCreated={refreshAll}
+                        canClose={permissions.can_change_status}
+                        closing={busy === "status"}
+                        onClose={() => changeStatus("closed")}
+                    />
+                )}
+
+                {/* Fechada: no lugar do campo de comentário, quem pode reabrir vê o botão (como no GitHub). */}
+                {isClosed && permissions.can_change_status && (
+                    <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-sm text-muted">Esta discussão está fechada. Reabra para voltar a comentar.</p>
+                        <Button leadingVisual={IssueReopenedIcon} loading={busy === "status"} onClick={() => changeStatus("open")}>
+                            Reabrir discussão
+                        </Button>
+                    </div>
+                )}
             </section>
 
             <ConfirmDialog
