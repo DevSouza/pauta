@@ -77,7 +77,7 @@ export default function DiscussionPage() {
     const hasMenu = permissions.can_edit || permissions.can_delete;
 
     return (
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <div className="flex w-full flex-col gap-6">
             <header className="flex flex-col gap-3">
                 <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg">
                     <span aria-hidden="true">← </span>Discussões

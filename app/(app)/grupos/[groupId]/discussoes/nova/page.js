@@ -19,7 +19,7 @@ export default function NewDiscussionPage() {
     const canCreate = data?.permissions?.can_create;
 
     return (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        <div className="flex w-full flex-col gap-6">
             <PageHeader
                 title="Nova discussão"
                 description="Registre o assunto, o contexto e a proposta. O time comenta até chegar a uma decisão."
