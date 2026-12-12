@@ -224,9 +224,10 @@ export default function DiscussionPage() {
 
                 <FormError error={commentsError} />
                 {!comments && !commentsError && <LoadingState label="Carregando comentários…" />}
-                {comments?.length > 0 && (
+                {(comments?.length > 0 || discussion.events?.length > 0) && (
                     <CommentThread
-                        comments={comments}
+                        comments={comments ?? []}
+                        events={discussion.events}
                         discussionId={discussion.id}
                         onChanged={refreshAll}
                         isModeration={permissions.can_moderate_comments}

@@ -1,24 +1,33 @@
 "use client";
 
 import CommentItem from "components/discussions/CommentItem";
-import { buildCommentTree } from "components/discussions/commentTree";
+import DiscussionEvent from "components/discussions/DiscussionEvent";
+import { buildCommentTree, buildTimeline } from "components/discussions/commentTree";
 
 // Até este nível as respostas ficam recuadas embaixo do comentário respondido. Mais fundo que isso, o recuo para
 // (senão o texto fica espremido no celular) e o cabeçalho passa a dizer "em resposta a Fulano".
 const MAX_INDENT_DEPTH = 4;
 
 /**
- * Comentários da discussão em árvore: comentários diretos e, abaixo de cada um, a cadeia de respostas.
+ * Linha do tempo da discussão: comentários diretos (com a cadeia de respostas abaixo de cada um) intercalados, pela
+ * data, com os eventos do histórico (fechou, reabriu).
  *
- * Props: `comments` (lista plana da API), `discussionId`, `onChanged()`, `isModeration`.
+ * Props: `comments` (lista plana da API), `events` (`discussion.events`), `discussionId`, `onChanged()`,
+ * `isModeration`.
  */
-export default function CommentThread({ comments, discussionId, onChanged, isModeration = false }) {
-    const tree = buildCommentTree(comments, discussionId);
+export default function CommentThread({ comments = [], events = [], discussionId, onChanged, isModeration = false }) {
+    const timeline = buildTimeline(buildCommentTree(comments, discussionId), events);
     return (
-        <ol className="flex flex-col gap-4" aria-label="Comentários">
-            {tree.map((node) => (
-                <CommentNode key={node.comment.id} node={node} depth={0} onChanged={onChanged} isModeration={isModeration} />
-            ))}
+        <ol className="flex flex-col gap-4" aria-label="Comentários e histórico">
+            {timeline.map((entry) =>
+                entry.kind === "event" ? (
+                    <li key={`event-${entry.event.id}`}>
+                        <DiscussionEvent event={entry.event} />
+                    </li>
+                ) : (
+                    <CommentNode key={entry.node.comment.id} node={entry.node} depth={0} onChanged={onChanged} isModeration={isModeration} />
+                ),
+            )}
         </ol>
     );
 }

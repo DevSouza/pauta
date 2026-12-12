@@ -19,6 +19,9 @@ export const TITLE_MAX_LENGTH = 200;
 export const CONTENT_MAX_LENGTH = 50000;
 export const STATUSES = ["open", "closed"];
 
+// Tipos de evento do histórico (tabela post_events).
+export const EVENT_TYPES = Object.freeze({ CLOSED: "closed", REOPENED: "reopened" });
+
 const DEFAULT_PER_PAGE = 20;
 const MAX_PER_PAGE = 100;
 
@@ -121,11 +124,12 @@ function toSummaryJSON(row) {
     };
 }
 
-function toDetailJSON(row, { group, membership, viewerId }) {
+function toDetailJSON(row, { group, membership, viewerId, events = [] }) {
     return {
         ...toSummaryJSON(row),
         content_md: row.content_md,
         closed_by: pickUser(row, "closer_user"),
+        events,
         group: { id: group.id, name: group.name, archived: Boolean(group.archived_at) },
         viewer_role: membership.role,
         permissions: computePermissions(row, { group, membership, viewerId }),
@@ -320,7 +324,28 @@ async function countByGroup(groupId, conditions, values) {
 
 async function findOneForViewer(viewerId, discussionId) {
     const { row, group, membership } = await loadWithAccess(viewerId, discussionId);
-    return toDetailJSON(row, { group, membership, viewerId });
+    const events = await listEvents(row.id);
+    return toDetailJSON(row, { group, membership, viewerId, events });
+}
+
+// Histórico da discussão (fechamentos e reaberturas), em ordem cronológica, para a linha do tempo da página.
+async function listEvents(discussionId) {
+    const result = await database.query({
+        text: `
+            SELECT e.id, e.type, e.created_at, ${USER_COLUMNS("actor", "actor_user")}
+            FROM post_events e
+            JOIN users actor ON actor.id = e.actor_id
+            WHERE e.post_id = $1
+            ORDER BY e.created_at ASC, e.id ASC;
+        `,
+        values: [discussionId],
+    });
+    return result.rows.map((eventRow) => ({
+        id: eventRow.id,
+        type: eventRow.type,
+        actor: pickUser(eventRow, "actor_user"),
+        created_at: eventRow.created_at,
+    }));
 }
 
 // Membros que podem ser responsáveis (ativos, Comentarista+), para a UI escolher.
@@ -437,16 +462,25 @@ async function setStatus(viewerId, discussionId, status) {
     });
 
     if (row.status !== status) {
-        await database.query({
-            text: `
-                UPDATE posts
-                SET status = $2::varchar,
-                    closed_at = CASE WHEN $2::varchar = 'closed' THEN now() ELSE NULL END,
-                    closed_by = CASE WHEN $2::varchar = 'closed' THEN $3::uuid ELSE NULL END,
-                    updated_at = now()
-                WHERE id = $1 AND parent_id IS NULL;
-            `,
-            values: [row.id, status, viewerId],
+        await database.transaction(async (client) => {
+            // `status <> $2`: se duas pessoas fecharem ao mesmo tempo, só a primeira muda o status e gera o evento.
+            const changed = await client.query({
+                text: `
+                    UPDATE posts
+                    SET status = $2::varchar,
+                        closed_at = CASE WHEN $2::varchar = 'closed' THEN now() ELSE NULL END,
+                        closed_by = CASE WHEN $2::varchar = 'closed' THEN $3::uuid ELSE NULL END,
+                        updated_at = now()
+                    WHERE id = $1 AND parent_id IS NULL AND status <> $2::varchar;
+                `,
+                values: [row.id, status, viewerId],
+            });
+            if (changed.rowCount === 0) return;
+
+            await client.query({
+                text: "INSERT INTO post_events (post_id, actor_id, type) VALUES ($1, $2, $3);",
+                values: [row.id, viewerId, status === "closed" ? EVENT_TYPES.CLOSED : EVENT_TYPES.REOPENED],
+            });
         });
     }
 
@@ -481,6 +515,7 @@ const discussion = {
     TITLE_MAX_LENGTH,
     CONTENT_MAX_LENGTH,
     STATUSES,
+    EVENT_TYPES,
     loadWithAccess,
     computePermissions,
     pickUser,

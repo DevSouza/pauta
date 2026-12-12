@@ -19,6 +19,19 @@ export function buildCommentTree(comments = [], discussionId) {
     return roots;
 }
 
+// Linha do tempo da discussão: comentários de primeiro nível (com as respostas penduradas neles) intercalados com os
+// eventos do histórico (fechou, reabriu), pela data. Em empate, o comentário vem antes do evento.
+//
+//   buildTimeline(tree, events) → [{ kind: "comment", node } | { kind: "event", event }]
+export function buildTimeline(tree = [], events = []) {
+    const items = [
+        ...tree.map((node, index) => ({ kind: "comment", node, at: new Date(node.comment.created_at).getTime(), order: 0, index })),
+        ...events.map((event, index) => ({ kind: "event", event, at: new Date(event.created_at).getTime(), order: 1, index })),
+    ];
+    items.sort((a, b) => a.at - b.at || a.order - b.order || a.index - b.index);
+    return items.map(({ kind, node, event }) => (kind === "comment" ? { kind, node } : { kind, event }));
+}
+
 // Total de respostas (em qualquer nível) abaixo de um nó, sem contar comentários excluídos.
 export function countReplies(node) {
     return node.children.reduce((total, child) => total + (child.comment.deleted ? 0 : 1) + countReplies(child), 0);
