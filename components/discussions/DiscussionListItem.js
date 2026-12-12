@@ -5,6 +5,7 @@ import { RelativeTime } from "@primer/react";
 import { CommentIcon } from "@primer/octicons-react";
 import StatusLabel from "components/ui/StatusLabel";
 import UserName from "components/discussions/UserName";
+import { AssigneeAvatars } from "components/discussions/AssigneeMenu";
 
 // Uma linha da lista de discussões do grupo (resumo da API: sem o conteúdo).
 export default function DiscussionListItem({ groupId, discussion }) {
@@ -34,8 +35,10 @@ export default function DiscussionListItem({ groupId, discussion }) {
 
             <div className="flex shrink-0 items-center gap-4 text-[13px] text-muted sm:justify-end">
                 <span className="inline-flex min-w-0 items-center gap-1">
-                    <span className="sr-only sm:not-sr-only">Responsável:</span>
-                    {discussion.assignee ? <UserName user={discussion.assignee} withAvatar /> : <span className="italic">sem responsável</span>}
+                    <span aria-hidden="true" className="hidden sm:inline">
+                        Atribuídos:
+                    </span>
+                    <AssigneeAvatars assignees={discussion.assignees} />
                 </span>
                 <span className="inline-flex items-center gap-1" title={`${discussion.comments_count} comentários`}>
                     <CommentIcon size={14} />

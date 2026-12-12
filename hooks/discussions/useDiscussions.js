@@ -36,7 +36,7 @@ export function useComments(discussionId) {
     return useSWR(commentsKey(discussionId), fetcher);
 }
 
-// Membros que podem ser responsáveis: [{ user, role }].
+// Membros que podem ser atribuídos a discussões: [{ user, role }].
 export function useAssignees(groupId, { enabled = true } = {}) {
     return useSWR(enabled && groupId ? `/api/v1/groups/${groupId}/discussions/assignees` : null, fetcher);
 }

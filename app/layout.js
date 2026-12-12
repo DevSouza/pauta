@@ -10,7 +10,7 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable
 
 export const metadata = {
     title: { default: "Pauta", template: "%s · Pauta" },
-    description: "Toda decisão do time, registrada e com dono. Discussões em Markdown com status, responsável e diagramas.",
+    description: "Toda decisão do time, registrada e com dono. Discussões em Markdown com status, pessoas atribuídas e diagramas.",
 };
 
 export const viewport = {

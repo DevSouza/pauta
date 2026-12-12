@@ -2,7 +2,7 @@ import controller from "infra/controller.js";
 import authentication from "models/authentication.js";
 import discussion from "models/discussion.js";
 
-// Membros que podem ser responsáveis por discussões do grupo: ativos e com papel Comentarista ou acima.
+// Membros que podem ser atribuídos a discussões do grupo: ativos e com papel Comentarista ou acima.
 // Resposta: [{ user: { id, username, name, deactivated, removed }, role }].
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@ import authentication from "models/authentication.js";
 import discussion from "models/discussion.js";
 
 // GET: discussões do grupo, com filtros (status, assignee, author, q) e paginação (page, per_page).
-// POST: cria uma discussão (Escritor+). Corpo: { title, content_md, assignee_id? }.
+// POST: cria uma discussão (Escritor+). Corpo: { title, content_md, assignee_ids? } (até 10 pessoas atribuídas).
 export const dynamic = "force-dynamic";
 
 export const GET = controller.handle(async (request, { params }) => {

@@ -4,20 +4,23 @@ import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import user from "models/user.js";
 
-// Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e responsável opcional.
+// Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e pessoas atribuídas (post_assignees).
 // Ficam na tabela `posts` com parent_id NULL; os comentários são as linhas com parent_id (ver models/comment.js).
 // Toda consulta de discussão filtra `parent_id IS NULL`.
 // Regras de permissão (proposta.md, seção 4):
 // - Criar: Escritor+.
 // - Editar título/conteúdo: autor (ainda Escritor+) ou Administrador; nunca com a discussão fechada.
 // - Excluir (soft delete): autor (Escritor+) ou Administrador.
-// - Fechar/reabrir e trocar o responsável: Administrador, autor (Escritor+) ou responsável atual (Comentarista+).
-//   Trocar o responsável só com a discussão aberta.
+// - Fechar/reabrir e mudar as atribuições: Administrador, autor (Escritor+) ou qualquer pessoa atribuída (Comentarista+).
+//   Mudar as atribuições só com a discussão aberta. Atribuídos: até MAX_ASSIGNEES membros ativos, Comentarista+.
 // - Grupo arquivado: tudo somente leitura (requireGroupAccess bloqueia escrita por padrão).
 
 export const TITLE_MAX_LENGTH = 200;
 export const CONTENT_MAX_LENGTH = 50000;
 export const STATUSES = ["open", "closed"];
+
+// Máximo de pessoas atribuídas a uma discussão (mesmo limite do GitHub).
+export const MAX_ASSIGNEES = 10;
 
 // Tipos de evento do histórico (tabela post_events).
 export const EVENT_TYPES = Object.freeze({ CLOSED: "closed", REOPENED: "reopened" });
@@ -94,17 +97,30 @@ function pickUser(row, prefix) {
     });
 }
 
+// Pessoas atribuídas (tabela post_assignees), na ordem em que foram atribuídas: `assignees_json` para a resposta e
+// `assignee_ids` para as permissões.
 const DISCUSSION_SELECT = `
     SELECT
-        d.id, d.group_id, d.number, d.title, d.content_md, d.status, d.author_id, d.assignee_id,
+        d.id, d.group_id, d.number, d.title, d.content_md, d.status, d.author_id,
         d.closed_at, d.closed_by, d.created_at, d.updated_at,
         ${USER_COLUMNS("author", "author_user")},
-        ${USER_COLUMNS("assignee", "assignee_user")},
         ${USER_COLUMNS("closer", "closer_user")},
+        COALESCE((
+            SELECT json_agg(
+                json_build_object(
+                    'id', au.id, 'username', au.username, 'name', au.name,
+                    'deleted_at', au.deleted_at, 'anonymized_at', au.anonymized_at
+                )
+                ORDER BY pa.created_at, lower(au.name)
+            )
+            FROM post_assignees pa
+            JOIN users au ON au.id = pa.user_id
+            WHERE pa.post_id = d.id
+        ), '[]'::json) AS assignees_json,
+        ARRAY(SELECT pa.user_id FROM post_assignees pa WHERE pa.post_id = d.id) AS assignee_ids,
         (SELECT count(*)::int FROM posts c WHERE c.root_id = d.id AND c.deleted_at IS NULL) AS comments_count
     FROM posts d
     JOIN users author ON author.id = d.author_id
-    LEFT JOIN users assignee ON assignee.id = d.assignee_id
     LEFT JOIN users closer ON closer.id = d.closed_by
 `;
 
@@ -116,7 +132,7 @@ function toSummaryJSON(row) {
         title: row.title,
         status: row.status,
         author: pickUser(row, "author_user"),
-        assignee: pickUser(row, "assignee_user"),
+        assignees: (row.assignees_json ?? []).map((assignee) => user.toPublicJSON(assignee)),
         comments_count: row.comments_count,
         closed_at: row.closed_at,
         created_at: row.created_at,
@@ -144,7 +160,7 @@ function computePermissions(row, { group, membership, viewerId }) {
     const open = row.status === "open";
     const isAdmin = role === ROLES.ADMIN;
     const isAuthorWriter = row.author_id === viewerId && authorization.hasMinRole(role, ROLES.WRITER);
-    const isAssignee = row.assignee_id === viewerId && authorization.hasMinRole(role, ROLES.COMMENTER);
+    const isAssignee = (row.assignee_ids ?? []).includes(viewerId) && authorization.hasMinRole(role, ROLES.COMMENTER);
     const canManage = !archived && (isAdmin || isAuthorWriter || isAssignee);
 
     return {
@@ -194,26 +210,48 @@ async function loadWithAccess(userId, discussionId, { forWrite = false, client }
     return { row, ...access };
 }
 
-// Responsável válido: membro ativo (não saiu, não suspenso) do grupo, conta ativa, papel Comentarista ou acima.
-async function assertEligibleAssignee(run, groupId, assigneeId) {
+// Lista de atribuídos enviada pela API: array de ids, sem repetição, no máximo MAX_ASSIGNEES. `undefined`/`null` = [].
+function parseAssigneeIds(value) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) {
+        throw new ValidationError({
+            message: "Lista de atribuídos inválida.",
+            action: "Envie `assignee_ids` como uma lista com os ids dos membros (ou uma lista vazia).",
+        });
+    }
+    const ids = [...new Set(value)];
+    if (ids.length > MAX_ASSIGNEES) {
+        throw new ValidationError({
+            message: `Uma discussão pode ter no máximo ${MAX_ASSIGNEES} pessoas atribuídas.`,
+            action: "Remova alguém da lista antes de atribuir outra pessoa.",
+        });
+    }
+    return ids;
+}
+
+// Atribuídos válidos: todos membros ativos (não saíram, não suspensos) do grupo, conta ativa, papel Comentarista+.
+async function assertEligibleAssignees(run, groupId, assigneeIds) {
+    if (assigneeIds.length === 0) return;
+
     const invalid = new ValidationError({
-        message: "Responsável inválido.",
-        action: "Escolha um membro ativo do grupo com papel de Comentarista ou acima.",
+        message: "Há pessoas na lista que não podem ser atribuídas.",
+        action: "Escolha membros ativos do grupo com papel de Comentarista ou acima.",
     });
-    if (!isUuid(assigneeId)) throw invalid;
+    if (!assigneeIds.every(isUuid)) throw invalid;
 
     const result = await run({
         text: `
-            SELECT m.role
+            SELECT m.user_id, m.role
             FROM memberships m
             JOIN users u ON u.id = m.user_id
-            WHERE m.group_id = $1 AND m.user_id = $2
+            WHERE m.group_id = $1 AND m.user_id = ANY($2::uuid[])
               AND m.left_at IS NULL AND m.suspended_at IS NULL
               AND u.deleted_at IS NULL;
         `,
-        values: [groupId, assigneeId],
+        values: [groupId, assigneeIds],
     });
-    if (result.rowCount === 0 || !authorization.hasMinRole(result.rows[0].role, ROLES.COMMENTER)) throw invalid;
+    const eligible = new Set(result.rows.filter((row) => authorization.hasMinRole(row.role, ROLES.COMMENTER)).map((row) => row.user_id));
+    if (!assigneeIds.every((id) => eligible.has(id))) throw invalid;
 }
 
 // ---------- Leitura ----------
@@ -242,7 +280,7 @@ function escapeLike(text) {
 
 // Lista as discussões do grupo. Filtros (todos opcionais):
 //   status: "open" | "closed" | "all" (padrão "all")
-//   assignee: uuid | "me" | "none"
+//   assignee: uuid | "me" (discussões atribuídas a essa pessoa, entre outras) | "none" (sem ninguém atribuído)
 //   author: uuid | "me"
 //   q: busca por texto (título e conteúdo, em português; "#12" ou "12" também casa com o número)
 //   page (1+), per_page (1..100, padrão 20)
@@ -260,10 +298,10 @@ async function listByGroup(viewerId, groupId, filters = {}) {
     if (status !== "all") conditions.push(`d.status = ${param(validateStatus(status))}`);
 
     if (filters.assignee === "none") {
-        conditions.push("d.assignee_id IS NULL");
+        conditions.push("NOT EXISTS (SELECT 1 FROM post_assignees pa WHERE pa.post_id = d.id)");
     } else {
-        const assigneeId = parseUserFilter(filters.assignee, viewerId, "responsável");
-        if (assigneeId) conditions.push(`d.assignee_id = ${param(assigneeId)}`);
+        const assigneeId = parseUserFilter(filters.assignee, viewerId, "atribuído");
+        if (assigneeId) conditions.push(`EXISTS (SELECT 1 FROM post_assignees pa WHERE pa.post_id = d.id AND pa.user_id = ${param(assigneeId)})`);
     }
 
     const authorId = parseUserFilter(filters.author, viewerId, "autor");
@@ -348,7 +386,7 @@ async function listEvents(discussionId) {
     }));
 }
 
-// Membros que podem ser responsáveis (ativos, Comentarista+), para a UI escolher.
+// Membros que podem ser atribuídos (ativos, Comentarista+), para a UI escolher.
 async function listEligibleAssignees(viewerId, groupId) {
     const { group } = await authorization.requireGroupAccess(viewerId, groupId, { allowArchived: true });
     const result = await database.query({
@@ -373,11 +411,11 @@ async function create(viewerId, groupId, input = {}) {
     const { group, membership } = await authorization.requireGroupAccess(viewerId, groupId, { minRole: ROLES.WRITER });
     const title = validateTitle(input.title);
     const content = validateContent(input.content_md);
-    const assigneeId = input.assignee_id ?? null;
+    const assigneeIds = parseAssigneeIds(input.assignee_ids);
 
     const discussionId = await database.transaction(async (client) => {
         const run = (query) => client.query(query);
-        if (assigneeId !== null) await assertEligibleAssignee(run, group.id, assigneeId);
+        await assertEligibleAssignees(run, group.id, assigneeIds);
 
         // Trava a linha do grupo até o COMMIT: criações simultâneas recebem números seguidos, sem repetir.
         const counter = await client.query({
@@ -397,13 +435,21 @@ async function create(viewerId, groupId, input = {}) {
 
         const inserted = await client.query({
             text: `
-                INSERT INTO posts (group_id, number, author_id, assignee_id, title, content_md, status)
-                VALUES ($1, $2, $3, $4, $5, $6, 'open')
+                INSERT INTO posts (group_id, number, author_id, title, content_md, status)
+                VALUES ($1, $2, $3, $4, $5, 'open')
                 RETURNING id;
             `,
-            values: [group.id, counter.rows[0].last_discussion_number, viewerId, assigneeId, title, content],
+            values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content],
         });
-        return inserted.rows[0].id;
+        const discussionId = inserted.rows[0].id;
+
+        if (assigneeIds.length > 0) {
+            await client.query({
+                text: "INSERT INTO post_assignees (post_id, user_id, assigned_by) SELECT $1, unnest($2::uuid[]), $3;",
+                values: [discussionId, assigneeIds, viewerId],
+            });
+        }
+        return discussionId;
     });
 
     const { row } = await loadWithAccess(viewerId, discussionId);
@@ -458,7 +504,7 @@ async function setStatus(viewerId, discussionId, status) {
     const permissions = computePermissions(row, { group, membership, viewerId });
     assertPermission(permissions.can_change_status, {
         message: status === "closed" ? "Você não pode fechar esta discussão." : "Você não pode reabrir esta discussão.",
-        action: "Só o Administrador do grupo, o autor (Escritor) ou o responsável pela discussão podem fazer isso.",
+        action: "Só o Administrador do grupo, o autor (Escritor) ou quem está atribuído à discussão pode fazer isso.",
     });
 
     if (row.status !== status) {
@@ -487,25 +533,43 @@ async function setStatus(viewerId, discussionId, status) {
     return findOneForViewer(viewerId, row.id);
 }
 
-async function setAssignee(viewerId, discussionId, assigneeId) {
-    if (assigneeId !== null && typeof assigneeId !== "string") {
-        throw new ValidationError({ message: "Responsável inválido.", action: "Envie `assignee_id` com o id de um membro, ou null para remover." });
+// Define a lista completa de atribuídos (substitui a anterior; lista vazia remove todos). Quem continua na lista
+// mantém a data e o autor da atribuição original.
+async function setAssignees(viewerId, discussionId, rawAssigneeIds) {
+    if (rawAssigneeIds === undefined || rawAssigneeIds === null) {
+        throw new ValidationError({
+            message: "Informe quem deve ficar atribuído.",
+            action: "Envie `assignee_ids` com a lista completa de ids (lista vazia para remover todos).",
+        });
     }
+    const assigneeIds = parseAssigneeIds(rawAssigneeIds);
 
     const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
     if (row.status === "closed") throw readOnlyClosed();
 
     const permissions = computePermissions(row, { group, membership, viewerId });
     assertPermission(permissions.can_assign, {
-        message: "Você não pode trocar o responsável desta discussão.",
-        action: "Só o Administrador do grupo, o autor (Escritor) ou o responsável atual podem fazer isso.",
+        message: "Você não pode mudar as atribuições desta discussão.",
+        action: "Só o Administrador do grupo, o autor (Escritor) ou quem já está atribuído pode fazer isso.",
     });
 
-    if (assigneeId !== null) await assertEligibleAssignee((query) => database.query(query), group.id, assigneeId);
-
-    await database.query({
-        text: "UPDATE posts SET assignee_id = $2, updated_at = now() WHERE id = $1 AND parent_id IS NULL;",
-        values: [row.id, assigneeId],
+    await database.transaction(async (client) => {
+        await assertEligibleAssignees((query) => client.query(query), group.id, assigneeIds);
+        await client.query({
+            text: "DELETE FROM post_assignees WHERE post_id = $1 AND NOT (user_id = ANY($2::uuid[]));",
+            values: [row.id, assigneeIds],
+        });
+        if (assigneeIds.length > 0) {
+            await client.query({
+                text: `
+                    INSERT INTO post_assignees (post_id, user_id, assigned_by)
+                    SELECT $1, unnest($2::uuid[]), $3
+                    ON CONFLICT (post_id, user_id) DO NOTHING;
+                `,
+                values: [row.id, assigneeIds, viewerId],
+            });
+        }
+        await client.query({ text: "UPDATE posts SET updated_at = now() WHERE id = $1 AND parent_id IS NULL;", values: [row.id] });
     });
 
     return findOneForViewer(viewerId, row.id);
@@ -516,6 +580,7 @@ const discussion = {
     CONTENT_MAX_LENGTH,
     STATUSES,
     EVENT_TYPES,
+    MAX_ASSIGNEES,
     loadWithAccess,
     computePermissions,
     pickUser,
@@ -527,7 +592,7 @@ const discussion = {
     update,
     remove,
     setStatus,
-    setAssignee,
+    setAssignees,
 };
 
 export default discussion;

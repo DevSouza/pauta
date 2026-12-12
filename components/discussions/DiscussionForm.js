@@ -4,17 +4,20 @@ import { useId, useState } from "react";
 import { Button, FormControl, TextInput } from "@primer/react";
 import FormError from "components/ui/FormError";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
-import { AssigneeSelect } from "components/discussions/AssigneeMenu";
+import { AssigneeList, AssigneeMenu } from "components/discussions/AssigneeMenu";
+import { useAssignees } from "hooks/discussions/useDiscussions";
 
 export const TITLE_MAX_LENGTH = 200;
 export const CONTENT_MAX_LENGTH = 50000;
 
-// Formulário de discussão (criar ou editar). `onSubmit({ title, content_md, assignee_id? })` pode lançar o erro da
-// API, que aparece no formulário. Na edição (`showAssignee={false}`) o responsável é trocado na própria página.
+// Formulário de discussão (criar ou editar). `onSubmit({ title, content_md, assignee_ids? })` pode lançar o erro da
+// API, que aparece no formulário. Na edição (`showAssignee={false}`) as atribuições mudam na própria página.
 export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onCancel }) {
     const [title, setTitle] = useState(initialValues.title ?? "");
     const [content, setContent] = useState(initialValues.content_md ?? "");
-    const [assigneeId, setAssigneeId] = useState(initialValues.assignee_id ?? "");
+    const [assigneeIds, setAssigneeIds] = useState(initialValues.assignee_ids ?? []);
+    const { data: candidates } = useAssignees(groupId, { enabled: showAssignee });
+    const candidatesById = new Map((candidates ?? []).map(({ user }) => [user.id, user]));
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [titleError, setTitleError] = useState(null);
@@ -31,7 +34,7 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
         setError(null);
         try {
             const payload = { title: title.trim(), content_md: content };
-            if (showAssignee) payload.assignee_id = assigneeId || null;
+            if (showAssignee) payload.assignee_ids = assigneeIds;
             await onSubmit(payload);
         } catch (submitError) {
             setError(submitError);
@@ -69,12 +72,20 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
             />
 
             {showAssignee && (
-                <div className="flex flex-col gap-1.5">
-                    <label htmlFor={`${ids}-assignee`} className="text-sm font-semibold text-fg">
-                        Responsável
-                    </label>
-                    <AssigneeSelect id={`${ids}-assignee`} groupId={groupId} value={assigneeId} onChange={setAssigneeId} />
-                    <span className="text-[13px] text-muted">Quem vai conduzir a discussão até a decisão. Precisa ser Comentarista ou acima.</span>
+                <div className="flex flex-col gap-2" role="group" aria-labelledby={`${ids}-assignees`}>
+                    <span id={`${ids}-assignees`} className="text-sm font-semibold text-fg">
+                        Atribuídos
+                    </span>
+                    <AssigneeList
+                        assignees={assigneeIds.map((id) => candidatesById.get(id)).filter(Boolean)}
+                        emptyText="Ninguém atribuído por enquanto"
+                    />
+                    <div>
+                        <AssigneeMenu groupId={groupId} selectedIds={assigneeIds} onChange={setAssigneeIds} />
+                    </div>
+                    <span className="text-[13px] text-muted">
+                        Quem vai conduzir a discussão até a decisão. Até 10 pessoas, com papel de Comentarista ou acima.
+                    </span>
                 </div>
             )}
 

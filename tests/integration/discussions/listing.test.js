@@ -11,7 +11,7 @@ function list(groupId, cookie, query = "") {
 describe("GET /api/v1/groups/[groupId]/discussions", () => {
     test("lista com resumo, papel do usuário e paginação; Leitor também lê", async () => {
         const { group, writer, commenter, reader } = await createScenario();
-        const created = await createDiscussion(group.id, writer.cookie, { assignee_id: commenter.user.id });
+        const created = await createDiscussion(group.id, writer.cookie, { assignee_ids: [commenter.user.id] });
         await createComment(created.id, commenter.cookie);
 
         const response = await list(group.id, reader.cookie);
@@ -28,7 +28,7 @@ describe("GET /api/v1/groups/[groupId]/discussions", () => {
             status: "open",
             comments_count: 1,
             author: { id: writer.user.id },
-            assignee: { id: commenter.user.id },
+            assignees: [{ id: commenter.user.id }],
         });
         expect(response.body.discussions[0]).not.toHaveProperty("content_md");
 
@@ -42,11 +42,14 @@ describe("GET /api/v1/groups/[groupId]/discussions", () => {
         expect((await call(`/api/v1/groups/${group.id}/discussions`)).status).toBe(401);
     });
 
-    test("filtra por status, responsável (id, me, none) e autor", async () => {
+    test("filtra por status, atribuído (id, me, none) e autor; com várias pessoas, casa com qualquer uma", async () => {
         const { group, admin, writer, commenter } = await createScenario();
-        const mine = await createDiscussion(group.id, writer.cookie, { title: "Minha e da Carla", assignee_id: commenter.user.id });
-        const unassigned = await createDiscussion(group.id, writer.cookie, { title: "Sem responsável" });
-        const byAdmin = await createDiscussion(group.id, admin.cookie, { title: "Do admin", assignee_id: admin.user.id });
+        const mine = await createDiscussion(group.id, writer.cookie, {
+            title: "Minha, da Carla e do admin",
+            assignee_ids: [commenter.user.id, admin.user.id],
+        });
+        const unassigned = await createDiscussion(group.id, writer.cookie, { title: "Sem atribuição" });
+        const byAdmin = await createDiscussion(group.id, admin.cookie, { title: "Do admin", assignee_ids: [admin.user.id] });
         await setDiscussionStatus(unassigned.id, writer.cookie, "closed");
 
         const titles = (response) => response.body.discussions.map((item) => item.title).sort();
@@ -56,7 +59,7 @@ describe("GET /api/v1/groups/[groupId]/discussions", () => {
         expect(titles(await list(group.id, writer.cookie, "?status=all"))).toHaveLength(3);
         expect(titles(await list(group.id, writer.cookie, "?assignee=none"))).toEqual([unassigned.title]);
         expect(titles(await list(group.id, commenter.cookie, "?assignee=me"))).toEqual([mine.title]);
-        expect(titles(await list(group.id, writer.cookie, `?assignee=${admin.user.id}`))).toEqual([byAdmin.title]);
+        expect(titles(await list(group.id, writer.cookie, `?assignee=${admin.user.id}`))).toEqual([byAdmin.title, mine.title].sort());
         expect(titles(await list(group.id, admin.cookie, "?author=me"))).toEqual([byAdmin.title]);
         expect(titles(await list(group.id, admin.cookie, `?author=${writer.user.id}&status=open`))).toEqual([mine.title]);
     });

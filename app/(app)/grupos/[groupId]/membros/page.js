@@ -142,7 +142,7 @@ export default function MembersPage() {
                 title="Remover do grupo"
                 description={
                     toRemove &&
-                    `${toRemove.user.name} perde o acesso ao grupo e deixa de ser responsável pelas discussões daqui. O que escreveu continua.`
+                    `${toRemove.user.name} perde o acesso ao grupo e deixa de estar atribuído às discussões daqui. O que escreveu continua.`
                 }
                 confirmLabel="Remover"
                 onConfirm={async () => {
@@ -155,7 +155,7 @@ export default function MembersPage() {
                 open={leaving}
                 onClose={() => setLeaving(false)}
                 title="Sair do grupo"
-                description={`Você perde o acesso a "${group.name}" e deixa de ser responsável pelas discussões daqui. Para voltar, alguém precisa te convidar de novo.`}
+                description={`Você perde o acesso a "${group.name}" e deixa de estar atribuído às discussões daqui. Para voltar, alguém precisa te convidar de novo.`}
                 confirmLabel="Sair do grupo"
                 onConfirm={async () => {
                     await api(`/api/v1/groups/${groupId}/members/${user.id}`, { method: "DELETE" });

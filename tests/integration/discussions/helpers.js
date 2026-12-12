@@ -77,8 +77,8 @@ export async function setDiscussionStatus(discussionId, cookie, status) {
     return call(`/api/v1/discussions/${discussionId}/status`, { method: "PATCH", cookie, body: { status } });
 }
 
-export async function setAssignee(discussionId, cookie, assigneeId) {
-    return call(`/api/v1/discussions/${discussionId}/assignee`, { method: "PATCH", cookie, body: { assignee_id: assigneeId } });
+export async function setAssignees(discussionId, cookie, assigneeIds) {
+    return call(`/api/v1/discussions/${discussionId}/assignees`, { method: "PUT", cookie, body: { assignee_ids: assigneeIds } });
 }
 
 export async function prepareDatabase() {

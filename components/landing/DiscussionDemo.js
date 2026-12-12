@@ -21,7 +21,7 @@ const MARKDOWN_SOURCE = [
 
 const COMMENTS = [
     { initials: "AN", name: "Ana", role: "Comentarista", text: "Acima de R$ 500 precisa de uma segunda aprovação?" },
-    { initials: "MA", name: "Marina", role: "Responsável", text: "Sim. A diretoria aprova acima desse valor. Vou atualizar o diagrama." },
+    { initials: "MA", name: "Marina", role: "Atribuída", text: "Sim. A diretoria aprova acima desse valor. Vou atualizar o diagrama." },
 ];
 
 const TABS = [
@@ -60,7 +60,7 @@ export default function DiscussionDemo() {
                         por <strong className="font-semibold text-fg-soft">Bruno</strong>
                     </span>
                     <span>
-                        Responsável: <strong className="font-semibold text-fg-soft">Marina</strong>
+                        Atribuídos: <strong className="font-semibold text-fg-soft">Marina e Caio</strong>
                     </span>
                 </div>
             </div>
@@ -158,7 +158,7 @@ export default function DiscussionDemo() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-2 px-5 py-3 text-xs text-muted">
-                <span>{closed ? "Fechada por Marina, a responsável." : "Autor, responsável e Administrador podem fechar."}</span>
+                <span>{closed ? "Fechada por Marina, uma das atribuídas." : "Autor, atribuídos e Administrador podem fechar."}</span>
                 <button
                     type="button"
                     onClick={() => setClosed((v) => !v)}

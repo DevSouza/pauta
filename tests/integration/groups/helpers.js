@@ -48,21 +48,37 @@ export async function insertDiscussion(groupId, authorId, { assigneeId = null, s
                 UPDATE groups SET last_discussion_number = last_discussion_number + 1 WHERE id = $1
                 RETURNING last_discussion_number
             )
-            INSERT INTO posts (group_id, number, author_id, assignee_id, title, status, closed_at, closed_by)
-            SELECT $1, next.last_discussion_number, $2, $3, $4, $5::varchar,
-                   CASE WHEN $5::varchar = 'closed' THEN now() ELSE NULL END,
-                   CASE WHEN $5::varchar = 'closed' THEN $2::uuid ELSE NULL END
+            INSERT INTO posts (group_id, number, author_id, title, status, closed_at, closed_by)
+            SELECT $1, next.last_discussion_number, $2, $3, $4::varchar,
+                   CASE WHEN $4::varchar = 'closed' THEN now() ELSE NULL END,
+                   CASE WHEN $4::varchar = 'closed' THEN $2::uuid ELSE NULL END
             FROM next
             RETURNING *;
         `,
-        values: [groupId, authorId, assigneeId, title, status],
+        values: [groupId, authorId, title, status],
     });
-    return result.rows[0];
+    const discussion = result.rows[0];
+    if (assigneeId) {
+        await database.query({
+            text: "INSERT INTO post_assignees (post_id, user_id, assigned_by) VALUES ($1, $2, $3);",
+            values: [discussion.id, assigneeId, authorId],
+        });
+    }
+    return discussion;
 }
 
 export async function getDiscussion(id) {
     const result = await database.query({ text: "SELECT * FROM posts WHERE id = $1 AND parent_id IS NULL;", values: [id] });
     return result.rows[0];
+}
+
+// Ids das pessoas atribuídas a uma discussão (tabela post_assignees).
+export async function getAssigneeIds(discussionId) {
+    const result = await database.query({
+        text: "SELECT user_id FROM post_assignees WHERE post_id = $1 ORDER BY created_at;",
+        values: [discussionId],
+    });
+    return result.rows.map((row) => row.user_id);
 }
 
 export async function getMembership(groupId, userId) {

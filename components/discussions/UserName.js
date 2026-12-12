@@ -1,6 +1,6 @@
 import UserAvatar from "components/layout/UserAvatar";
 
-// Nome de quem escreveu, é responsável etc., no formato público da API ({ id, username, name, deactivated, removed }).
+// Nome de quem escreveu, está atribuído etc., no formato público da API ({ id, username, name, deactivated, removed }).
 // Contas desativadas e removidas continuam aparecendo, com a indicação ao lado.
 //
 //   <UserName user={discussion.author} />

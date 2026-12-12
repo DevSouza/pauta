@@ -257,8 +257,8 @@ async function login({ login: loginValue, password: plainPassword, reactivate = 
     return { session: created, user: current, reactivated: Boolean(candidate.deleted_at) };
 }
 
-// Volta a conta ao normal: participações não encerradas deixam de estar suspensas. Não volta a ser responsável
-// pelas discussões (regra da fase 2).
+// Volta a conta ao normal: participações não encerradas deixam de estar suspensas. Não volta a ficar atribuído
+// às discussões (regra da fase 2).
 async function reactivateAccount(userId) {
     await database.transaction(async (client) => {
         const result = await client.query({
@@ -448,7 +448,7 @@ async function findGroupsWhereSoleAdmin(userId) {
 }
 
 // Desativa a conta (soft delete). Pede a senha; bloqueia se for o único Administrador ativo de algum grupo.
-// Suspende as participações, tira das responsabilidades e encerra todas as sessões. Reativável por 30 dias.
+// Suspende as participações, tira das atribuições e encerra todas as sessões. Reativável por 30 dias.
 async function deactivate(currentUser, { password: plainPassword }) {
     await assertCurrentPassword(currentUser, plainPassword);
 
@@ -478,7 +478,7 @@ async function deactivate(currentUser, { password: plainPassword }) {
             values: [currentUser.id],
         });
         await client.query({
-            text: "UPDATE posts SET assignee_id = NULL, updated_at = now() WHERE assignee_id = $1;",
+            text: "DELETE FROM post_assignees WHERE user_id = $1;",
             values: [currentUser.id],
         });
         await client.query({ text: "DELETE FROM sessions WHERE user_id = $1;", values: [currentUser.id] });

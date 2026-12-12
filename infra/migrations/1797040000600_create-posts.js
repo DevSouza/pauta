@@ -1,7 +1,7 @@
 // Discussões e comentários numa tabela só: `posts`.
 //
-// - parent_id NULL       → discussão (= publicação = tarefa): título, número #N no grupo, status aberta/fechada e
-//   responsável opcional.
+// - parent_id NULL       → discussão (= publicação = tarefa): título, número #N no grupo e status aberta/fechada;
+//   as pessoas atribuídas ficam em post_assignees (migration 700).
 // - parent_id preenchido → comentário. Responde à discussão (parent_id = id da discussão) ou a outro comentário
 //   (parent_id = id do comentário), formando uma cadeia de respostas.
 // - root_id              → sempre a discussão da thread (NULL na própria discussão). Lista a thread inteira numa
@@ -18,7 +18,6 @@ export const up = (pgm) => {
         title: { type: "varchar(200)" },
         content_md: { type: "text", notNull: true, default: "" },
         status: { type: "varchar(10)" },
-        assignee_id: { type: "uuid", references: "users" },
         closed_at: { type: "timestamptz" },
         closed_by: { type: "uuid", references: "users" },
         created_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") },
@@ -32,7 +31,7 @@ export const up = (pgm) => {
             (parent_id IS NULL AND root_id IS NULL AND number IS NOT NULL AND title IS NOT NULL AND status IS NOT NULL)
             OR
             (parent_id IS NOT NULL AND root_id IS NOT NULL AND number IS NULL AND title IS NULL AND status IS NULL
-             AND assignee_id IS NULL AND closed_at IS NULL AND closed_by IS NULL)
+             AND closed_at IS NULL AND closed_by IS NULL)
         `,
     });
     pgm.addConstraint("posts", "posts_not_own_parent_check", { check: "parent_id IS NULL OR parent_id <> id" });
@@ -55,7 +54,6 @@ export const up = (pgm) => {
     pgm.sql("CREATE UNIQUE INDEX posts_discussion_number_unique ON posts (group_id, number) WHERE parent_id IS NULL;");
     pgm.sql("CREATE INDEX posts_discussion_search_idx ON posts USING gin (search_vector) WHERE parent_id IS NULL;");
     pgm.sql("CREATE INDEX posts_discussion_listing_idx ON posts (group_id, status, updated_at DESC) WHERE parent_id IS NULL AND deleted_at IS NULL;");
-    pgm.sql("CREATE INDEX posts_assignee_idx ON posts (assignee_id) WHERE assignee_id IS NOT NULL;");
     pgm.sql("CREATE INDEX posts_thread_idx ON posts (root_id, created_at) WHERE root_id IS NOT NULL;");
     pgm.sql("CREATE INDEX posts_parent_idx ON posts (parent_id) WHERE parent_id IS NOT NULL;");
 };

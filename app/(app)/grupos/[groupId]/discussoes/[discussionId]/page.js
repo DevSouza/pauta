@@ -13,7 +13,7 @@ import LoadingState from "components/ui/LoadingState";
 import RoleLabel from "components/ui/RoleLabel";
 import StatusLabel from "components/ui/StatusLabel";
 import MarkdownView from "components/markdown/MarkdownView";
-import { AssigneeMenu } from "components/discussions/AssigneeMenu";
+import { AssigneeList, AssigneeMenu } from "components/discussions/AssigneeMenu";
 import CommentComposer from "components/discussions/CommentComposer";
 import CommentThread from "components/discussions/CommentThread";
 import DiscussionForm from "components/discussions/DiscussionForm";
@@ -22,7 +22,7 @@ import UserName from "components/discussions/UserName";
 import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
 import useDocumentTitle from "hooks/useDocumentTitle";
 
-// Página de uma discussão: conteúdo em Markdown (com Mermaid), status, responsável, ações e comentários.
+// Página de uma discussão: conteúdo em Markdown (com Mermaid), status, pessoas atribuídas, ações e comentários.
 // O que aparece segue `discussion.permissions`, calculadas pela API para o usuário atual.
 export default function DiscussionPage() {
     const { groupId, discussionId } = useParams();
@@ -35,7 +35,7 @@ export default function DiscussionPage() {
 
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const [busy, setBusy] = useState(null); // "status" | "assignee"
+    const [busy, setBusy] = useState(null); // "status" | "assignees"
     const [actionError, setActionError] = useState(null);
 
     async function refreshAll() {
@@ -158,22 +158,18 @@ export default function DiscussionPage() {
 
                     <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 text-sm lg:self-start">
                         <div className="flex flex-col gap-2">
-                            <span className="eyebrow">Responsável</span>
-                            {discussion.assignee ? (
-                                <UserName user={discussion.assignee} withAvatar showUsername />
-                            ) : (
-                                <span className="text-muted italic">Sem responsável</span>
-                            )}
+                            <span className="eyebrow">Atribuídos</span>
+                            <AssigneeList assignees={discussion.assignees} />
                             {permissions.can_assign && (
                                 <AssigneeMenu
                                     groupId={groupId}
-                                    currentAssignee={discussion.assignee}
-                                    loading={busy === "assignee"}
-                                    onSelect={(assigneeId) =>
-                                        run("assignee", () =>
-                                            api(`/api/v1/discussions/${discussion.id}/assignee`, {
-                                                method: "PATCH",
-                                                body: { assignee_id: assigneeId },
+                                    selectedIds={discussion.assignees.map((assignee) => assignee.id)}
+                                    loading={busy === "assignees"}
+                                    onChange={(assigneeIds) =>
+                                        run("assignees", () =>
+                                            api(`/api/v1/discussions/${discussion.id}/assignees`, {
+                                                method: "PUT",
+                                                body: { assignee_ids: assigneeIds },
                                             }),
                                         )
                                     }

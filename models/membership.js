@@ -9,7 +9,7 @@ import user from "models/user.js";
 // - Só Administradores alteram papéis e removem membros (grupo não arquivado).
 // - Qualquer membro pode sair, inclusive de grupo arquivado.
 // - O último Administrador ativo não pode sair, ser removido nem rebaixado.
-// - Quem sai, é removido ou é rebaixado para Leitor deixa de ser responsável pelas discussões daquele grupo.
+// - Quem sai, é removido ou é rebaixado para Leitor deixa de estar atribuído às discussões daquele grupo.
 
 function memberNotFound() {
     return new NotFoundError({
@@ -76,10 +76,10 @@ async function countActiveAdmins(client, groupId) {
     return result.rows[0].count;
 }
 
-// Tira o usuário de responsável das discussões do grupo (plano: saiu, foi removido ou virou Leitor).
+// Tira as atribuições do usuário nas discussões do grupo (plano: saiu, foi removido ou virou Leitor).
 async function clearAssignments(client, groupId, userId) {
     await client.query({
-        text: "UPDATE posts SET assignee_id = NULL, updated_at = now() WHERE group_id = $1 AND assignee_id = $2;",
+        text: "DELETE FROM post_assignees pa USING posts p WHERE pa.post_id = p.id AND p.group_id = $1 AND pa.user_id = $2;",
         values: [groupId, userId],
     });
 }

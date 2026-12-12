@@ -1,54 +1,85 @@
 "use client";
 
-import { ActionList, ActionMenu, Select, Spinner } from "@primer/react";
-import { PersonIcon } from "@primer/octicons-react";
+import { ActionList, ActionMenu, Spinner } from "@primer/react";
+import { PeopleIcon } from "@primer/octicons-react";
 import RoleLabel from "components/ui/RoleLabel";
-import { userLabel } from "components/discussions/UserName";
+import UserAvatar from "components/layout/UserAvatar";
+import UserName, { userLabel } from "components/discussions/UserName";
 import { useAssignees } from "hooks/discussions/useDiscussions";
 
-// Escolha do responsável. Só lista quem pode ser responsável (membros ativos, Comentarista ou acima), vindo de
-// GET /api/v1/groups/[groupId]/discussions/assignees.
+// Atribuição de pessoas a uma discussão (várias por discussão). Só lista quem pode ser atribuído (membros ativos,
+// Comentarista ou acima), vindo de GET /api/v1/groups/[groupId]/discussions/assignees.
 
-// Menu para a página da discussão: escolhe na hora (onSelect(userId | null)).
-export function AssigneeMenu({ groupId, currentAssignee, onSelect, disabled = false, loading = false }) {
+// Mesmo limite da API (models/discussion.js, MAX_ASSIGNEES).
+export const MAX_ASSIGNEES = 10;
+
+/**
+ * Menu de seleção múltipla. Cada clique marca ou desmarca a pessoa e chama `onChange(ids)` com a lista nova completa.
+ *
+ * Props: `groupId`, `selectedIds` (array de ids), `onChange(ids)`, `label` (texto do botão), `disabled`, `loading`.
+ */
+export function AssigneeMenu({ groupId, selectedIds = [], onChange, label, disabled = false, loading = false }) {
     const { data: candidates, isLoading, error } = useAssignees(groupId, { enabled: !disabled });
+    const selected = new Set(selectedIds);
+    const full = selected.size >= MAX_ASSIGNEES;
+
+    function toggle(userId) {
+        if (selected.has(userId)) onChange(selectedIds.filter((id) => id !== userId));
+        else if (!full) onChange([...selectedIds, userId]);
+    }
 
     return (
         <ActionMenu>
-            <ActionMenu.Button size="small" leadingVisual={PersonIcon} disabled={disabled || loading}>
-                {loading ? "Salvando…" : currentAssignee ? "Trocar responsável" : "Definir responsável"}
+            <ActionMenu.Button size="small" leadingVisual={PeopleIcon} disabled={disabled || loading}>
+                {loading ? "Salvando…" : (label ?? (selected.size > 0 ? "Mudar atribuições" : "Atribuir pessoas"))}
             </ActionMenu.Button>
             <ActionMenu.Overlay width="medium">
-                <ActionList selectionVariant="single" role="menu" aria-label="Responsável pela discussão">
-                    {isLoading && (
-                        <ActionList.Item disabled>
-                            <ActionList.LeadingVisual>
-                                <Spinner size="small" />
-                            </ActionList.LeadingVisual>
-                            Carregando membros…
-                        </ActionList.Item>
-                    )}
-                    {error && <ActionList.Item disabled>Não foi possível carregar os membros.</ActionList.Item>}
-                    {candidates?.map(({ user, role }) => (
-                        <ActionList.Item
-                            key={user.id}
-                            role="menuitemradio"
-                            selected={currentAssignee?.id === user.id}
-                            aria-checked={currentAssignee?.id === user.id}
-                            onSelect={() => onSelect(user.id)}
-                        >
-                            {userLabel(user)}
-                            {user.username && <ActionList.Description>@{user.username}</ActionList.Description>}
-                            <ActionList.TrailingVisual>
-                                <RoleLabel role={role} />
-                            </ActionList.TrailingVisual>
-                        </ActionList.Item>
-                    ))}
-                    {currentAssignee && (
+                <ActionList selectionVariant="multiple" role="menu" aria-label="Pessoas atribuídas à discussão">
+                    <ActionList.Group>
+                        <ActionList.GroupHeading>
+                            Atribuir até {MAX_ASSIGNEES} pessoas{selected.size > 0 ? ` (${selected.size} selecionadas)` : ""}
+                        </ActionList.GroupHeading>
+                        {isLoading && (
+                            <ActionList.Item disabled>
+                                <ActionList.LeadingVisual>
+                                    <Spinner size="small" />
+                                </ActionList.LeadingVisual>
+                                Carregando membros…
+                            </ActionList.Item>
+                        )}
+                        {error && <ActionList.Item disabled>Não foi possível carregar os membros.</ActionList.Item>}
+                        {candidates?.map(({ user, role }) => {
+                            const isSelected = selected.has(user.id);
+                            return (
+                                <ActionList.Item
+                                    key={user.id}
+                                    role="menuitemcheckbox"
+                                    selected={isSelected}
+                                    aria-checked={isSelected}
+                                    disabled={!isSelected && full}
+                                    onSelect={(event) => {
+                                        // Mantém o menu aberto para marcar várias pessoas seguidas.
+                                        event.preventDefault();
+                                        toggle(user.id);
+                                    }}
+                                >
+                                    <ActionList.LeadingVisual>
+                                        <UserAvatar user={user} size="sm" />
+                                    </ActionList.LeadingVisual>
+                                    {userLabel(user)}
+                                    {user.username && <ActionList.Description>@{user.username}</ActionList.Description>}
+                                    <ActionList.TrailingVisual>
+                                        <RoleLabel role={role} />
+                                    </ActionList.TrailingVisual>
+                                </ActionList.Item>
+                            );
+                        })}
+                    </ActionList.Group>
+                    {selected.size > 0 && (
                         <>
                             <ActionList.Divider />
-                            <ActionList.Item variant="danger" onSelect={() => onSelect(null)}>
-                                Remover responsável
+                            <ActionList.Item variant="danger" onSelect={() => onChange([])}>
+                                Remover todas as atribuições
                             </ActionList.Item>
                         </>
                     )}
@@ -58,22 +89,46 @@ export function AssigneeMenu({ groupId, currentAssignee, onSelect, disabled = fa
     );
 }
 
-// Campo de formulário (nova discussão): `value` = id ou "" (sem responsável).
-export function AssigneeSelect({ groupId, value, onChange, id, disabled = false }) {
-    const { data: candidates, isLoading, error } = useAssignees(groupId);
+/**
+ * Lista de quem está atribuído, com nome e avatar. Sem ninguém, mostra `emptyText`.
+ */
+export function AssigneeList({ assignees = [], emptyText = "Ninguém atribuído" }) {
+    if (assignees.length === 0) return <span className="text-muted italic">{emptyText}</span>;
+    return (
+        <ul className="flex flex-col gap-1.5">
+            {assignees.map((assignee) => (
+                <li key={assignee.id}>
+                    <UserName user={assignee} withAvatar showUsername />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * Avatares empilhados para a lista de discussões (até 3, depois "+N"). O nome de todos fica no title e para leitores
+ * de tela.
+ */
+export function AssigneeAvatars({ assignees = [] }) {
+    if (assignees.length === 0) return <span className="italic">sem atribuição</span>;
+
+    const names = assignees.map(userLabel).join(", ");
+    const visible = assignees.slice(0, 3);
+    const hidden = assignees.length - visible.length;
 
     return (
-        <div className="flex flex-col gap-1">
-            <Select id={id} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled || isLoading} block>
-                <Select.Option value="">Sem responsável por enquanto</Select.Option>
-                {candidates?.map(({ user }) => (
-                    <Select.Option key={user.id} value={user.id}>
-                        {userLabel(user)}
-                        {user.username ? ` (@${user.username})` : ""}
-                    </Select.Option>
+        <span className="inline-flex items-center" title={`Atribuída a ${names}`}>
+            <span className="sr-only">Atribuída a {names}</span>
+            <span aria-hidden="true" className="flex -space-x-1.5">
+                {visible.map((assignee) => (
+                    <UserAvatar key={assignee.id} user={assignee} size="sm" className="outline-2 outline-surface" />
                 ))}
-            </Select>
-            {error && <span className="text-[13px] text-muted">Não foi possível carregar os membros. Você pode definir o responsável depois.</span>}
-        </div>
+            </span>
+            {hidden > 0 && (
+                <span aria-hidden="true" className="ml-1 text-xs tabular">
+                    +{hidden}
+                </span>
+            )}
+        </span>
     );
 }

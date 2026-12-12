@@ -15,7 +15,7 @@ export const ROLE_NAMES = {
 
 export const ROLE_DESCRIPTIONS = {
     reader: "Acompanha as discussões.",
-    commenter: "Comenta e pode ser responsável por discussões.",
+    commenter: "Comenta e pode ser atribuído a discussões.",
     writer: "Abre discussões e cuida das próprias.",
     admin: "Gerencia membros, convites e o grupo.",
 };

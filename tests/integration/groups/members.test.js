@@ -1,5 +1,5 @@
 import orchestrator from "tests/orchestrator.js";
-import { call, getDiscussion, getMembership, groupWithAdmin, insertDiscussion, memberWithRole } from "tests/integration/groups/helpers.js";
+import { call, getAssigneeIds, getMembership, groupWithAdmin, insertDiscussion, memberWithRole } from "tests/integration/groups/helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -79,7 +79,7 @@ describe("PATCH /api/v1/groups/[groupId]/members/[userId]", () => {
         expect(ok.status).toBe(200);
     });
 
-    test("rebaixar para Leitor tira a pessoa de responsável só nas discussões daquele grupo", async () => {
+    test("rebaixar para Leitor tira as atribuições da pessoa só nas discussões daquele grupo", async () => {
         const { group, admin, cookie } = await groupWithAdmin();
         const commenter = await memberWithRole(group.id, "commenter");
         const otherGroup = await orchestrator.createGroup({ ownerId: admin.id });
@@ -94,13 +94,13 @@ describe("PATCH /api/v1/groups/[groupId]/members/[userId]", () => {
         });
         expect(response.status).toBe(200);
 
-        expect((await getDiscussion(here.id)).assignee_id).toBeNull();
-        expect((await getDiscussion(there.id)).assignee_id).toBe(commenter.user.id);
+        expect(await getAssigneeIds(here.id)).toEqual([]);
+        expect(await getAssigneeIds(there.id)).toEqual([commenter.user.id]);
     });
 });
 
 describe("DELETE /api/v1/groups/[groupId]/members/[userId]", () => {
-    test("Administrador remove um membro: ele perde o acesso e deixa de ser responsável", async () => {
+    test("Administrador remove um membro: ele perde o acesso e as atribuições", async () => {
         const { group, admin, cookie } = await groupWithAdmin();
         const writer = await memberWithRole(group.id, "writer");
         const discussion = await insertDiscussion(group.id, admin.id, { assigneeId: writer.user.id });
@@ -109,7 +109,7 @@ describe("DELETE /api/v1/groups/[groupId]/members/[userId]", () => {
         expect(response.status).toBe(200);
 
         expect((await getMembership(group.id, writer.user.id)).left_at).not.toBeNull();
-        expect((await getDiscussion(discussion.id)).assignee_id).toBeNull();
+        expect(await getAssigneeIds(discussion.id)).toEqual([]);
         expect((await call("GET", `/api/v1/groups/${group.id}`, { cookie: writer.cookie })).status).toBe(404);
     });
 

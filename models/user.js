@@ -178,7 +178,7 @@ function toPrivateJSON(userRow) {
     };
 }
 
-// Formato de outro usuário (autor, responsável, membro). Nunca expõe e-mail.
+// Formato de outro usuário (autor, atribuído, membro). Nunca expõe e-mail.
 // - conta desativada: nome com `deactivated: true` (a UI mostra "conta desativada");
 // - conta anonimizada: "Usuário removido".
 function toPublicJSON(userRow) {

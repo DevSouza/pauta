@@ -14,9 +14,9 @@ const STATUS_OPTIONS = [
 ];
 
 const ASSIGNEE_OPTIONS = [
-    { value: "", label: "Qualquer responsável" },
-    { value: "me", label: "Sob minha responsabilidade" },
-    { value: "none", label: "Sem responsável" },
+    { value: "", label: "Qualquer atribuição" },
+    { value: "me", label: "Atribuídas a mim" },
+    { value: "none", label: "Sem atribuição" },
 ];
 
 const AUTHOR_OPTIONS = [
@@ -75,7 +75,7 @@ export default function DiscussionFilters({ value, onChange }) {
                         options={ASSIGNEE_OPTIONS}
                         selected={value.assignee ?? ""}
                         onSelect={(assignee) => onChange({ ...value, assignee })}
-                        ariaLabel="Filtrar por responsável"
+                        ariaLabel="Filtrar por atribuição"
                     />
                     <FilterMenu
                         label={labelOf(AUTHOR_OPTIONS, value.author)}

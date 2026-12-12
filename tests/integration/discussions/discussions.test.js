@@ -20,7 +20,7 @@ describe("POST /api/v1/groups/[groupId]/discussions", () => {
             number: 1,
             title: "Fluxo de aprovação de reembolsos",
             status: "open",
-            assignee: null,
+            assignees: [],
             comments_count: 0,
             closed_at: null,
             closed_by: null,
@@ -73,20 +73,21 @@ describe("POST /api/v1/groups/[groupId]/discussions", () => {
         expect(hugeContent.status).toBe(400);
     });
 
-    test("responsável na criação: válido (Comentarista+) ou 400", async () => {
+    test("atribuídos na criação: válidos (Comentarista+) ou 400", async () => {
         const { group, writer, commenter, reader, outsider } = await createScenario();
 
-        const withAssignee = await createDiscussion(group.id, writer.cookie, { assignee_id: commenter.user.id });
-        expect(withAssignee.assignee).toMatchObject({ id: commenter.user.id, name: "Carla Comentarista" });
+        const withAssignees = await createDiscussion(group.id, writer.cookie, { assignee_ids: [commenter.user.id, writer.user.id] });
+        expect(withAssignees.assignees.map((assignee) => assignee.id).sort()).toEqual([commenter.user.id, writer.user.id].sort());
+        expect(withAssignees.assignees.find((assignee) => assignee.id === commenter.user.id)).toMatchObject({ name: "Carla Comentarista" });
 
         for (const assigneeId of [reader.user.id, outsider.user.id, "nao-e-uuid"]) {
             const response = await call(`/api/v1/groups/${group.id}/discussions`, {
                 method: "POST",
                 cookie: writer.cookie,
-                body: { title: "Com responsável inválido", assignee_id: assigneeId },
+                body: { title: "Com atribuído inválido", assignee_ids: [commenter.user.id, assigneeId] },
             });
             expect(response.status).toBe(400);
-            expect(response.body.message).toBe("Responsável inválido.");
+            expect(response.body.message).toBe("Há pessoas na lista que não podem ser atribuídas.");
         }
     });
 
@@ -144,7 +145,7 @@ describe("POST /api/v1/groups/[groupId]/discussions", () => {
 describe("GET /api/v1/discussions/[discussionId]", () => {
     test("permissões calculadas para cada papel", async () => {
         const { group, admin, writer, otherWriter, commenter, reader } = await createScenario();
-        const created = await createDiscussion(group.id, writer.cookie, { assignee_id: commenter.user.id });
+        const created = await createDiscussion(group.id, writer.cookie, { assignee_ids: [commenter.user.id] });
         const path = `/api/v1/discussions/${created.id}`;
 
         const expectations = [

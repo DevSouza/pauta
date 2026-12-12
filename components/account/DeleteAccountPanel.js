@@ -28,7 +28,7 @@ export default function DeleteAccountPanel() {
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-fg-soft">
                 <li>Você sai de todas as sessões e perde o acesso aos seus grupos enquanto a conta estiver desativada.</li>
                 <li>Suas discussões e comentários continuam nos grupos, com a indicação de conta desativada.</li>
-                <li>As discussões em que você é responsável ficam sem responsável.</li>
+                <li>Você deixa de estar atribuído às discussões.</li>
                 <li>
                     Depois de 30 dias, seu nome, username e e-mail são apagados de vez e o conteúdo passa a aparecer como &quot;Usuário
                     removido&quot;.

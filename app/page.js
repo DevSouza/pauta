@@ -62,7 +62,7 @@ const STEPS = [
         title: "Abra a discussão",
         description: (
             <>
-                Escreva em Markdown, desenhe fluxos com blocos <Code>mermaid</Code> e defina quem é o responsável.
+                Escreva em Markdown, desenhe fluxos com blocos <Code>mermaid</Code> e atribua quem vai conduzir.
             </>
         ),
     },
@@ -74,7 +74,7 @@ const STEPS = [
 
 const ROLES = [
     { name: "Leitor", description: "acompanha as discussões." },
-    { name: "Comentarista", description: "participa e pode ser responsável." },
+    { name: "Comentarista", description: "participa e pode ser atribuído." },
     { name: "Escritor", description: "abre discussões e cuida das próprias." },
     { name: "Administrador", description: "gerencia membros, convites e o grupo." },
 ];
@@ -83,9 +83,9 @@ const ROLES = [
 const PERMISSIONS = [
     { action: "Ler discussões", values: [true, true, true, true] },
     { action: "Comentar", values: [false, true, true, true] },
-    { action: "Ser responsável", values: [false, true, true, true] },
+    { action: "Ser atribuído", values: [false, true, true, true] },
     { action: "Criar discussão", values: [false, false, true, true] },
-    { action: "Fechar e reabrir", values: [false, "se responsável", "se autor ou resp.", true] },
+    { action: "Fechar e reabrir", values: [false, "se atribuído", "se autor ou atribuído", true] },
     { action: "Editar discussão de outros", values: [false, false, false, true] },
     { action: "Convidar e gerenciar membros", values: [false, false, false, true] },
     { action: "Arquivar ou excluir o grupo", values: [false, false, false, true] },
@@ -95,7 +95,7 @@ const FEATURES = [
     {
         icon: CheckCircleIcon,
         title: "A discussão é a tarefa",
-        description: 'Status aberta ou fechada e um responsável em cada discussão. Filtre por "sem responsável" e veja o que está parado.',
+        description: 'Status aberta ou fechada e as pessoas atribuídas a cada discussão. Filtre por "sem atribuição" e veja o que está parado.',
     },
     {
         icon: FlowIcon,
@@ -126,7 +126,7 @@ const ROADMAP = [
         items: [
             "Cadastro com confirmação de e-mail, sessões e recuperação de senha",
             "Grupos privados, convites por e-mail e papéis",
-            "Discussões em Markdown com Mermaid, status e responsável",
+            "Discussões em Markdown com Mermaid, status e pessoas atribuídas",
             "Comentários, filtros e busca",
             "Arquivar grupos e lixeira com restauração em 30 dias",
         ],
@@ -230,8 +230,8 @@ function Hero() {
                         Toda decisão do time, registrada e <span className="text-accent">com dono</span>.
                     </h1>
                     <p className="enter max-w-xl text-lg text-muted" style={{ "--d": "120ms" }}>
-                        O Pauta reúne a discussão, os diagramas e a decisão final no mesmo lugar. Cada discussão tem status e um responsável, então o
-                        assunto não se perde no chat.
+                        O Pauta reúne a discussão, os diagramas e a decisão final no mesmo lugar. Cada discussão tem status e pessoas atribuídas,
+                        então o assunto não se perde no chat.
                     </p>
                     <div className="enter flex flex-wrap gap-3" style={{ "--d": "180ms" }}>
                         <AuthActions variant="hero" />
@@ -272,8 +272,8 @@ function Problem() {
                     ))}
                 </div>
                 <p className="max-w-3xl font-display text-xl leading-snug font-semibold tracking-tight text-balance sm:text-2xl">
-                    No Pauta, cada assunto vira uma discussão com <span className="text-accent">status, responsável e histórico</span>, dentro de um
-                    grupo privado do time.
+                    No Pauta, cada assunto vira uma discussão com <span className="text-accent">status, pessoas atribuídas e histórico</span>, dentro
+                    de um grupo privado do time.
                 </p>
             </Container>
         </section>
