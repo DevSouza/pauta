@@ -22,6 +22,7 @@ import PostHeader from "components/discussions/PostHeader";
 import UserName from "components/discussions/UserName";
 import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
 import useDocumentTitle from "hooks/useDocumentTitle";
+import { toggleTask } from "lib/markdownText";
 
 // Página de uma discussão: conteúdo em Markdown (com Mermaid), status, pessoas atribuídas, ações e comentários.
 // O que aparece segue `discussion.permissions`, calculadas pela API para o usuário atual.
@@ -46,6 +47,19 @@ export default function DiscussionPage() {
     // Fechar ou reabrir: botões ao lado de "Comentar" (fechar) e no lugar do campo de comentário (reabrir).
     function changeStatus(status) {
         return run("status", () => api(`/api/v1/discussions/${discussionId}/status`, { method: "PATCH", body: { status } }));
+    }
+
+    // Caixinha "- [ ]": é uma edição do texto. base_revision recusa se alguém editou depois que a página carregou.
+    async function saveTask(line, checked) {
+        const content = toggleTask(discussion.content_md, line, checked);
+        if (content === null) return;
+        try {
+            const body = { content_md: content, base_revision: discussion.revisions_count };
+            await mutateDiscussion(await api(`/api/v1/discussions/${discussionId}`, { method: "PATCH", body }), { revalidate: false });
+        } catch (taskError) {
+            await mutateDiscussion();
+            throw taskError;
+        }
     }
 
     async function run(kind, request) {
@@ -156,6 +170,7 @@ export default function DiscussionPage() {
                                 emptyText="Sem descrição."
                                 references={discussion.references}
                                 mentions={discussion.mentions}
+                                onToggleTask={permissions.can_edit ? saveTask : undefined}
                             />
                         </div>
                     </article>

@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
+import { useState } from "react";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import MermaidDiagram from "components/markdown/MermaidDiagram";
 import remarkReferences, { MENTION_PREFIX } from "components/markdown/remarkReferences";
+import { TaskCheckbox, TaskControlContext, TaskItem } from "components/markdown/taskList";
+import FormError from "components/ui/FormError";
 import StatusLabel from "components/ui/StatusLabel";
 import { useReferences } from "hooks/groups/useReferences";
 import { extractReferenceNumbers, neutralizeEscapes } from "lib/markdownText";
@@ -66,6 +69,8 @@ function isExternal(href) {
 }
 
 const components = {
+    li: TaskItem,
+    input: TaskCheckbox,
     // ```mermaid vira diagrama; o resto continua como bloco de código.
     pre({ node, children, ...props }) {
         const code = node?.children?.[0];
@@ -123,9 +128,26 @@ function referenceAnchor(discussionsByHref, membersByUsername) {
  * `references` (números) e `mentions` (usernames) limitam o que vira link/destaque: é o que valia quando o texto foi
  * salvo. Sem elas (pré-visualização), tudo o que existe agora é marcado. "\\#12" e "\\@nome" nunca são marcados.
  *
+ * Com `onToggleTask(line, checked)`, as caixinhas de "- [ ]" ficam clicáveis; a função salva o texto (pode lançar).
+ *
  * `emptyText` aparece quando o conteúdo está vazio (útil na aba Visualizar do editor).
  */
-export default function MarkdownView({ content, className = "", emptyText, references, mentions }) {
+export default function MarkdownView({ content, className = "", emptyText, references, mentions, onToggleTask }) {
+    const [pending, setPending] = useState(null);
+    const [taskError, setTaskError] = useState(null);
+
+    async function toggle(line, checked) {
+        setPending({ line, checked });
+        setTaskError(null);
+        try {
+            await onToggleTask(line, checked);
+        } catch (error) {
+            setTaskError(error);
+        } finally {
+            setPending(null);
+        }
+    }
+
     const { groupId } = useParams();
     const numbers = extractReferenceNumbers(content ?? "");
     const hasMention = (content ?? "").includes("@");
@@ -143,14 +165,17 @@ export default function MarkdownView({ content, className = "", emptyText, refer
     const membersByUsername = new Map(members.map((member) => [member.username.toLowerCase(), member]));
 
     return (
-        <div className={`${PROSE_CLASSES} ${className}`} style={PROSE_VARS}>
-            <ReactMarkdown
-                remarkPlugins={[remarkGfm, [remarkReferences, { discussionHrefs, usernames: new Set(membersByUsername.keys()) }]]}
-                rehypePlugins={[[rehypeSanitize, schema]]}
-                components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername) }}
-            >
-                {neutralizeEscapes(content)}
-            </ReactMarkdown>
-        </div>
+        <TaskControlContext.Provider value={onToggleTask ? { toggle, pending } : null}>
+            <FormError error={taskError} />
+            <div className={`${PROSE_CLASSES} ${className}`} style={PROSE_VARS}>
+                <ReactMarkdown
+                    remarkPlugins={[remarkGfm, [remarkReferences, { discussionHrefs, usernames: new Set(membersByUsername.keys()) }]]}
+                    rehypePlugins={[[rehypeSanitize, schema]]}
+                    components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername) }}
+                >
+                    {neutralizeEscapes(content)}
+                </ReactMarkdown>
+            </div>
+        </TaskControlContext.Provider>
     );
 }

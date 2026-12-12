@@ -1,4 +1,12 @@
-import { extractMentionNames, extractReferenceNumbers, findTrigger, MENTION_REGEX, neutralizeEscapes, replaceOutsideCode } from "lib/markdownText";
+import {
+    extractMentionNames,
+    extractReferenceNumbers,
+    findTrigger,
+    MENTION_REGEX,
+    neutralizeEscapes,
+    replaceOutsideCode,
+    toggleTask,
+} from "lib/markdownText";
 
 const mentions = (text) => [...text.matchAll(MENTION_REGEX)].map((match) => match[1]);
 
@@ -45,5 +53,21 @@ describe("barra invertida: escrever sem marcar", () => {
     test("na exibição a barra vira um caractere invisível, sem tocar em código nem em outros escapes", () => {
         expect(neutralizeEscapes("\\#1 \\@ana")).toBe("#\u20601 @\u2060ana");
         expect(neutralizeEscapes("`\\#1` e \\# título")).toBe("`\\#1` e \\# título");
+    });
+});
+
+describe("toggleTask", () => {
+    const text = "Lista:\n- [ ] um\n  * [x] dois\n> 1. [ ] três\n- sem caixa";
+
+    test("marca e desmarca só a linha pedida", () => {
+        expect(toggleTask(text, 2, true).split("\n")).toEqual(["Lista:", "- [x] um", "  * [x] dois", "> 1. [ ] três", "- sem caixa"]);
+        expect(toggleTask(text, 3, false).split("\n")[2]).toBe("  * [ ] dois");
+        expect(toggleTask(text, 4, true).split("\n")[3]).toBe("> 1. [x] três");
+    });
+
+    test("linha que não é tarefa devolve null", () => {
+        expect(toggleTask(text, 1, true)).toBeNull();
+        expect(toggleTask(text, 5, true)).toBeNull();
+        expect(toggleTask(text, 99, true)).toBeNull();
     });
 });

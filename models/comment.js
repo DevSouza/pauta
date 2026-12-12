@@ -263,6 +263,7 @@ async function update(viewerId, commentId, input = {}) {
     // Salvar sem mudar o texto não cria versão nem marca como editado.
     if (content !== commentRow.content_md) {
         await database.transaction(async (client) => {
+            await postRevision.assertBase(client, commentRow.id, input.base_revision);
             await client.query({
                 text: "UPDATE posts SET content_md = $2, updated_at = now() WHERE id = $1 AND parent_id IS NOT NULL;",
                 values: [commentRow.id, content],

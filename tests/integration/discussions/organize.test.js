@@ -173,3 +173,22 @@ describe("menções e referências", () => {
         expect((await references(group.id, outsider.cookie)).status).toBe(404);
     });
 });
+
+describe("caixinhas de tarefa (edição com base_revision)", () => {
+    test("salva a partir da versão atual e recusa uma versão antiga, na discussão e no comentário", async () => {
+        const { group, writer, commenter } = await createScenario();
+        const created = await createDiscussion(group.id, writer.cookie, { content_md: "- [ ] um" });
+        const path = `/api/v1/discussions/${created.id}`;
+        const patch = (url, cookie, body) => call(url, { method: "PATCH", cookie, body });
+
+        const saved = await patch(path, writer.cookie, { content_md: "- [x] um", base_revision: 1 });
+        expect(saved.status).toBe(200);
+        expect(saved.body).toMatchObject({ content_md: "- [x] um", revisions_count: 2 });
+        expect((await patch(path, writer.cookie, { content_md: "- [ ] um", base_revision: 1 })).status).toBe(400);
+
+        const comment = await createComment(created.id, commenter.cookie, "- [ ] c");
+        const commentPath = `/api/v1/comments/${comment.id}`;
+        expect((await patch(commentPath, commenter.cookie, { content_md: "- [x] c", base_revision: 1 })).status).toBe(200);
+        expect((await patch(commentPath, commenter.cookie, { content_md: "- [ ] c", base_revision: 1 })).status).toBe(400);
+    });
+});

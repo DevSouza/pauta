@@ -534,6 +534,7 @@ async function update(viewerId, discussionId, input = {}) {
     // Salvar sem mudar nada não cria versão nem marca como editada.
     if (title !== row.title || content !== row.content_md) {
         await database.transaction(async (client) => {
+            await postRevision.assertBase(client, row.id, input.base_revision);
             await client.query({
                 text: "UPDATE posts SET title = $2, content_md = $3, updated_at = now() WHERE id = $1 AND parent_id IS NULL;",
                 values: [row.id, title, content],

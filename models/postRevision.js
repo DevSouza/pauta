@@ -1,5 +1,5 @@
 import database from "infra/database.js";
-import { NotFoundError } from "infra/errors.js";
+import { NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
 import authorization from "models/authorization.js";
 import mention from "models/mention.js";
@@ -24,6 +24,17 @@ export function editInfo(row) {
     const revisionsCount = row.revisions_count ?? 0;
     const edited = revisionsCount > 1;
     return { edited, edited_at: edited ? row.last_revision_at : null, revisions_count: revisionsCount };
+}
+
+// Para quem edita a partir de uma versão (`base_revision` = revisions_count que a tela tinha): trava o post até o
+// COMMIT e recusa se alguém salvou outra versão nesse meio tempo, para não apagar a edição dessa pessoa.
+async function assertBase(client, postId, baseRevision) {
+    if (baseRevision === undefined || baseRevision === null) return;
+    await client.query({ text: "SELECT 1 FROM posts WHERE id = $1 FOR UPDATE;", values: [postId] });
+    const result = await client.query({ text: "SELECT count(*)::int AS n FROM post_revisions WHERE post_id = $1;", values: [postId] });
+    if (result.rows[0].n !== baseRevision) {
+        throw new ValidationError({ message: "O texto foi alterado por outra pessoa.", action: "Atualize a página e tente de novo." });
+    }
 }
 
 async function record(client, { postId, editorId, title = null, contentMd }) {
@@ -105,6 +116,7 @@ async function listForViewer(viewerId, postId) {
 const postRevision = {
     STATS_SQL,
     editInfo,
+    assertBase,
     record,
     listForViewer,
 };

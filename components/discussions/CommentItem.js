@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@primer/react";
 import { ReplyIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
+import { toggleTask } from "lib/markdownText";
 import FormError from "components/ui/FormError";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
@@ -34,6 +35,19 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
 
     const { can_edit: canEdit, can_delete: canDelete, can_reply: canReply } = comment.permissions ?? {};
     const authorName = comment.author?.name ?? "alguém";
+
+    async function saveTask(line, checked) {
+        const content = toggleTask(comment.content_md, line, checked);
+        if (content === null) return;
+        try {
+            await api(`/api/v1/comments/${comment.id}`, {
+                method: "PATCH",
+                body: { content_md: content, base_revision: comment.revisions_count },
+            });
+        } finally {
+            await onChanged?.();
+        }
+    }
 
     async function save() {
         setSaving(true);
@@ -111,7 +125,12 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                             </div>
                         </div>
                     ) : (
-                        <MarkdownView content={comment.content_md} references={comment.references} mentions={comment.mentions} />
+                        <MarkdownView
+                            content={comment.content_md}
+                            references={comment.references}
+                            mentions={comment.mentions}
+                            onToggleTask={canEdit ? saveTask : undefined}
+                        />
                     )}
                 </div>
 
