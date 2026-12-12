@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button, FormControl, TextInput } from "@primer/react";
 import FormError from "components/ui/FormError";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
@@ -28,7 +28,6 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [titleError, setTitleError] = useState(null);
-    const ids = useId();
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -56,64 +55,56 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
 
     return (
         <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-            <FormControl required>
-                <FormControl.Label>Título</FormControl.Label>
-                <TextInput
-                    block
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    maxLength={TITLE_MAX_LENGTH}
-                    placeholder="Ex.: Fluxo de aprovação de reembolsos"
-                    autoFocus={!initialValues.title}
-                    validationStatus={titleError ? "error" : undefined}
-                />
-                {titleError ? (
-                    <FormControl.Validation variant="error">{titleError}</FormControl.Validation>
-                ) : (
-                    <FormControl.Caption>Um resumo curto do assunto ou da decisão a tomar.</FormControl.Caption>
-                )}
-            </FormControl>
+            {/* Na criação: conteúdo à esquerda e, como na página da discussão, atribuídos, tags e datas na lateral. */}
+            <div className={showAssignee ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]" : "flex flex-col gap-5"}>
+                <div className="flex min-w-0 flex-col gap-5">
+                    <FormControl required>
+                        <FormControl.Label>Título</FormControl.Label>
+                        <TextInput
+                            block
+                            value={title}
+                            onChange={(event) => setTitle(event.target.value)}
+                            maxLength={TITLE_MAX_LENGTH}
+                            placeholder="Ex.: Fluxo de aprovação de reembolsos"
+                            autoFocus={!initialValues.title}
+                            validationStatus={titleError ? "error" : undefined}
+                        />
+                        {titleError ? (
+                            <FormControl.Validation variant="error">{titleError}</FormControl.Validation>
+                        ) : (
+                            <FormControl.Caption>Um resumo curto do assunto ou da decisão a tomar.</FormControl.Caption>
+                        )}
+                    </FormControl>
 
-            <MarkdownEditor
-                label="Conteúdo"
-                value={content}
-                onChange={setContent}
-                characterLimit={CONTENT_MAX_LENGTH}
-                minHeight={260}
-                placeholder="Contexto, proposta, alternativas… Diagramas em blocos ```mermaid."
-            />
-
-            {showAssignee && (
-                <div className="flex flex-col gap-2" role="group" aria-labelledby={`${ids}-assignees`}>
-                    <span id={`${ids}-assignees`} className="text-sm font-semibold text-fg">
-                        Atribuídos
-                    </span>
-                    <AssigneeList
-                        assignees={assigneeIds.map((id) => candidatesById.get(id)).filter(Boolean)}
-                        emptyText="Ninguém atribuído por enquanto"
+                    <MarkdownEditor
+                        label="Conteúdo"
+                        value={content}
+                        onChange={setContent}
+                        characterLimit={CONTENT_MAX_LENGTH}
+                        minHeight={260}
+                        placeholder="Contexto, proposta, alternativas… Diagramas em blocos ```mermaid."
                     />
-                    <div>
-                        <AssigneeMenu groupId={groupId} selectedIds={assigneeIds} onChange={setAssigneeIds} />
-                    </div>
-                    <span className="text-[13px] text-muted">
-                        Quem vai conduzir a discussão até a decisão. Até 10 pessoas, com papel de Comentarista ou acima.
-                    </span>
                 </div>
-            )}
 
-            {showAssignee && (
-                <>
-                    <div className="flex flex-col items-start gap-2">
-                        <span className="text-sm font-semibold text-fg">Tags</span>
-                        <TagList tags={(tags ?? []).filter((tag) => tagIds.includes(tag.id))} emptyText="Sem tags" />
-                        <TagMenu groupId={groupId} selectedIds={tagIds} onChange={setTagIds} />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <span className="text-sm font-semibold text-fg">Datas (opcional)</span>
-                        <DateFields value={dates} onChange={setDates} />
-                    </div>
-                </>
-            )}
+                {showAssignee && (
+                    <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 text-sm lg:self-start">
+                        <div className="flex flex-col items-start gap-2">
+                            <span className="eyebrow">Atribuídos</span>
+                            <AssigneeList assignees={assigneeIds.map((id) => candidatesById.get(id)).filter(Boolean)} />
+                            <AssigneeMenu groupId={groupId} selectedIds={assigneeIds} onChange={setAssigneeIds} />
+                        </div>
+                        <div className="flex flex-col items-start gap-2">
+                            <span className="eyebrow">Tags</span>
+                            <TagList tags={(tags ?? []).filter((tag) => tagIds.includes(tag.id))} emptyText="Sem tags" />
+                            <TagMenu groupId={groupId} selectedIds={tagIds} onChange={setTagIds} />
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <span className="eyebrow">Datas</span>
+                            <DateFields value={dates} onChange={setDates} stacked />
+                        </div>
+                    </aside>
+                )}
+            </div>
 
             <FormError error={error} />
 
