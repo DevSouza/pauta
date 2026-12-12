@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ActionList, ActionMenu, Button, IconButton, RelativeTime } from "@primer/react";
-import { KebabHorizontalIcon, ReplyIcon } from "@primer/octicons-react";
+import { Button } from "@primer/react";
+import { ReplyIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import FormError from "components/ui/FormError";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
 import MarkdownView from "components/markdown/MarkdownView";
 import CommentComposer from "components/discussions/CommentComposer";
-import UserName from "components/discussions/UserName";
+import PostHeader from "components/discussions/PostHeader";
 
 // Um comentário, com edição no lugar, exclusão e resposta (conforme `comment.permissions` vindas da API).
 // `onChanged()` é chamado depois de editar, excluir ou responder, para a página recarregar a lista.
@@ -52,47 +52,38 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
     return (
         <div className="flex flex-col gap-3">
             <article className="flex flex-col gap-2 rounded-xl border border-border bg-surface" aria-label={`Comentário de ${authorName}`}>
-                <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-4 py-2 text-[13px] text-muted">
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        <UserName user={comment.author} withAvatar />
-                        <span>
-                            <RelativeTime date={new Date(comment.created_at)} lang="pt-BR" />
-                        </span>
-                        {comment.edited && <span title={new Date(comment.updated_at).toLocaleString("pt-BR")}>· editado</span>}
-                        {replyingToName && (
+                <PostHeader
+                    author={comment.author}
+                    createdAt={comment.created_at}
+                    edited={comment.edited}
+                    updatedAt={comment.updated_at}
+                    extra={
+                        replyingToName && (
                             <span className="inline-flex items-center gap-1">
                                 · <ReplyIcon size={12} /> em resposta a {replyingToName}
                             </span>
-                        )}
-                    </span>
-
-                    {(canEdit || canDelete) && !editing && (
-                        <ActionMenu>
-                            <ActionMenu.Anchor>
-                                <IconButton icon={KebabHorizontalIcon} variant="invisible" size="small" aria-label="Ações do comentário" />
-                            </ActionMenu.Anchor>
-                            <ActionMenu.Overlay>
-                                <ActionList>
-                                    {canEdit && (
-                                        <ActionList.Item
-                                            onSelect={() => {
-                                                setDraft(comment.content_md);
-                                                setEditing(true);
-                                            }}
-                                        >
-                                            Editar
-                                        </ActionList.Item>
-                                    )}
-                                    {canDelete && (
-                                        <ActionList.Item variant="danger" onSelect={() => setConfirmDelete(true)}>
-                                            {isModeration && !canEdit ? "Remover (moderação)" : "Excluir"}
-                                        </ActionList.Item>
-                                    )}
-                                </ActionList>
-                            </ActionMenu.Overlay>
-                        </ActionMenu>
-                    )}
-                </header>
+                        )
+                    }
+                    actionsLabel="Ações do comentário"
+                    actions={
+                        editing
+                            ? []
+                            : [
+                                  canEdit && {
+                                      label: "Editar",
+                                      onSelect: () => {
+                                          setDraft(comment.content_md);
+                                          setEditing(true);
+                                      },
+                                  },
+                                  canDelete && {
+                                      label: isModeration && !canEdit ? "Remover (moderação)" : "Excluir",
+                                      danger: true,
+                                      onSelect: () => setConfirmDelete(true),
+                                  },
+                              ].filter(Boolean)
+                    }
+                />
 
                 <div className="px-4 pb-3">
                     {editing ? (

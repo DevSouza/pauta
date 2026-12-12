@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ActionList, ActionMenu, Button, IconButton, RelativeTime } from "@primer/react";
-import { CheckCircleIcon, IssueReopenedIcon, KebabHorizontalIcon } from "@primer/octicons-react";
+import { Button, RelativeTime } from "@primer/react";
+import { CheckCircleIcon, IssueReopenedIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import EmptyState from "components/ui/EmptyState";
@@ -18,6 +18,7 @@ import CommentComposer from "components/discussions/CommentComposer";
 import CommentThread from "components/discussions/CommentThread";
 import DiscussionForm from "components/discussions/DiscussionForm";
 import ReadOnlyNotice from "components/discussions/ReadOnlyNotice";
+import PostHeader from "components/discussions/PostHeader";
 import UserName from "components/discussions/UserName";
 import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
 import useDocumentTitle from "hooks/useDocumentTitle";
@@ -79,7 +80,6 @@ export default function DiscussionPage() {
 
     const { permissions } = discussion;
     const isClosed = discussion.status === "closed";
-    const hasMenu = permissions.can_edit || permissions.can_delete;
 
     return (
         <div className="flex w-full flex-col gap-6">
@@ -90,37 +90,12 @@ export default function DiscussionPage() {
 
                 {!editing && (
                     <>
-                        <div className="flex items-start justify-between gap-3">
-                            <h1 className="min-w-0 text-2xl leading-tight break-words sm:text-3xl">
-                                {discussion.title} <span className="font-normal text-muted">#{discussion.number}</span>
-                            </h1>
-                            {hasMenu && (
-                                <ActionMenu>
-                                    <ActionMenu.Anchor>
-                                        <IconButton icon={KebabHorizontalIcon} aria-label="Mais ações da discussão" variant="invisible" />
-                                    </ActionMenu.Anchor>
-                                    <ActionMenu.Overlay>
-                                        <ActionList>
-                                            {permissions.can_edit && (
-                                                <ActionList.Item onSelect={() => setEditing(true)}>Editar discussão</ActionList.Item>
-                                            )}
-                                            {permissions.can_delete && (
-                                                <ActionList.Item variant="danger" onSelect={() => setConfirmDelete(true)}>
-                                                    Excluir discussão
-                                                </ActionList.Item>
-                                            )}
-                                        </ActionList>
-                                    </ActionMenu.Overlay>
-                                </ActionMenu>
-                            )}
-                        </div>
+                        <h1 className="min-w-0 text-2xl leading-tight break-words sm:text-3xl">
+                            {discussion.title} <span className="font-normal text-muted">#{discussion.number}</span>
+                        </h1>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
                             <StatusLabel status={discussion.status} />
-                            <span className="inline-flex items-center gap-1">
-                                aberta por <UserName user={discussion.author} />
-                                <RelativeTime date={new Date(discussion.created_at)} lang="pt-BR" />
-                            </span>
                             {isClosed && discussion.closed_at && (
                                 <span className="inline-flex items-center gap-1">
                                     · fechada
@@ -157,8 +132,23 @@ export default function DiscussionPage() {
                 </section>
             ) : (
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                    <article className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-6">
-                        <MarkdownView content={discussion.content_md} emptyText="Sem descrição." />
+                    {/* O conteúdo da discussão é o primeiro post da conversa: mesmo cartão e cabeçalho dos comentários. */}
+                    <article
+                        className="min-w-0 self-start overflow-hidden rounded-xl border border-border bg-surface"
+                        aria-label={`Discussão aberta por ${discussion.author?.name ?? "alguém"}`}
+                    >
+                        <PostHeader
+                            author={discussion.author}
+                            createdAt={discussion.created_at}
+                            actionsLabel="Ações da discussão"
+                            actions={[
+                                permissions.can_edit && { label: "Editar", onSelect: () => setEditing(true) },
+                                permissions.can_delete && { label: "Excluir", danger: true, onSelect: () => setConfirmDelete(true) },
+                            ].filter(Boolean)}
+                        />
+                        <div className="px-4 py-3 sm:px-5 sm:py-4">
+                            <MarkdownView content={discussion.content_md} emptyText="Sem descrição." />
+                        </div>
                     </article>
 
                     <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 text-sm lg:self-start">
