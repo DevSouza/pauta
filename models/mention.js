@@ -1,5 +1,5 @@
 import database from "infra/database.js";
-import { MENTION_REGEX, replaceOutsideCode } from "lib/markdownText.js";
+import { extractMentionNames, MENTION_REGEX, replaceOutsideCode } from "lib/markdownText.js";
 
 // Menções de usuário. No banco o Markdown guarda `<@id-do-usuário>`; na API e na tela aparece `@username` atual.
 // Trocar o username não quebra nada, e um username liberado e pego por outra pessoa não herda menções antigas.
@@ -10,14 +10,12 @@ import { MENTION_REGEX, replaceOutsideCode } from "lib/markdownText.js";
 const TOKEN_REGEX = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/g;
 const REMOVED = "@usuario-removido";
 
-// Antes de gravar: `@username` de alguém do grupo vira `<@id>`. Quem não é do grupo continua texto comum.
-async function encode(groupId, content) {
-    const usernames = new Set();
-    replaceOutsideCode(content, (text) => {
-        for (const match of text.matchAll(MENTION_REGEX)) usernames.add(match[1].toLowerCase());
-        return text;
-    });
-    if (usernames.size === 0) return content;
+// Antes de gravar: `@username` de alguém do grupo vira `<@id>`. Quem não é do grupo continua texto comum, e um nome
+// que já era texto comum na versão anterior continua assim (a pessoa pode ter entrado no grupo depois).
+async function encode(groupId, content, previousContent = "") {
+    const plainBefore = extractMentionNames(previousContent.replace(TOKEN_REGEX, ""));
+    const usernames = [...extractMentionNames(content)].filter((name) => !plainBefore.has(name));
+    if (usernames.length === 0) return content;
 
     const result = await database.query({
         text: `
@@ -26,7 +24,7 @@ async function encode(groupId, content) {
             JOIN memberships m ON m.user_id = u.id AND m.group_id = $1
             WHERE lower(u.username) = ANY($2::text[]) AND u.anonymized_at IS NULL;
         `,
-        values: [groupId, [...usernames]],
+        values: [groupId, usernames],
     });
     const ids = new Map(result.rows.map((row) => [row.username, row.id]));
     return replaceOutsideCode(content, (text) =>
@@ -37,25 +35,38 @@ async function encode(groupId, content) {
     );
 }
 
-// Ao ler: recebe vários textos do mesmo grupo e devolve-os com `<@id>` trocado pelo username atual (uma consulta).
+// Ao ler: recebe vários textos do mesmo grupo (uma consulta) e devolve, para cada um, `content` com `<@id>` trocado
+// pelo username atual e `mentions` com esses usernames — só eles são destacados na tela.
 async function decodeMany(groupId, contents) {
     const ids = new Set();
     for (const content of contents) {
         for (const match of (content ?? "").matchAll(TOKEN_REGEX)) ids.add(match[1]);
     }
-    if (ids.size === 0) return contents;
 
-    const result = await database.query({
-        text: `
-            SELECT u.id, u.username, u.anonymized_at
-            FROM users u
-            JOIN memberships m ON m.user_id = u.id AND m.group_id = $1
-            WHERE u.id = ANY($2::uuid[]);
-        `,
-        values: [groupId, [...ids]],
+    let names = new Map();
+    if (ids.size > 0) {
+        const result = await database.query({
+            text: `
+                SELECT u.id, u.username, u.anonymized_at
+                FROM users u
+                JOIN memberships m ON m.user_id = u.id AND m.group_id = $1
+                WHERE u.id = ANY($2::uuid[]);
+            `,
+            values: [groupId, [...ids]],
+        });
+        names = new Map(result.rows.filter((row) => !row.anonymized_at && row.username).map((row) => [row.id, row.username]));
+    }
+
+    return contents.map((content) => {
+        const mentions = new Set();
+        const decoded = content?.replace(TOKEN_REGEX, (whole, id) => {
+            const username = names.get(id);
+            if (!username) return REMOVED;
+            mentions.add(username);
+            return `@${username}`;
+        });
+        return { content: decoded ?? content, mentions: [...mentions] };
     });
-    const names = new Map(result.rows.map((row) => [row.id, row.anonymized_at || !row.username ? REMOVED : `@${row.username}`]));
-    return contents.map((content) => (content == null ? content : content.replace(TOKEN_REGEX, (whole, id) => names.get(id) ?? REMOVED)));
 }
 
 async function decode(groupId, content) {

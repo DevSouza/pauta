@@ -9,7 +9,7 @@ import MermaidDiagram from "components/markdown/MermaidDiagram";
 import remarkReferences, { MENTION_PREFIX } from "components/markdown/remarkReferences";
 import StatusLabel from "components/ui/StatusLabel";
 import { useReferences } from "hooks/groups/useReferences";
-import { extractReferenceNumbers } from "lib/markdownText";
+import { extractReferenceNumbers, neutralizeEscapes } from "lib/markdownText";
 
 // Renderiza o Markdown salvo pelo usuário (discussões e comentários).
 //
@@ -120,9 +120,12 @@ function referenceAnchor(discussionsByHref, membersByUsername) {
 /**
  *   <MarkdownView content={discussion.content_md} />
  *
+ * `references` (números) e `mentions` (usernames) limitam o que vira link/destaque: é o que valia quando o texto foi
+ * salvo. Sem elas (pré-visualização), tudo o que existe agora é marcado. "\\#12" e "\\@nome" nunca são marcados.
+ *
  * `emptyText` aparece quando o conteúdo está vazio (útil na aba Visualizar do editor).
  */
-export default function MarkdownView({ content, className = "", emptyText }) {
+export default function MarkdownView({ content, className = "", emptyText, references, mentions }) {
     const { groupId } = useParams();
     const numbers = extractReferenceNumbers(content ?? "");
     const hasMention = (content ?? "").includes("@");
@@ -132,9 +135,12 @@ export default function MarkdownView({ content, className = "", emptyText }) {
         return emptyText ? <p className={`text-[15px] text-muted italic ${className}`}>{emptyText}</p> : null;
     }
 
-    const discussionsByHref = new Map((data?.discussions ?? []).map((item) => [`/grupos/${groupId}/discussoes/${item.id}`, item]));
+    const discussions = (data?.discussions ?? []).filter((item) => !references || references.includes(item.number));
+    const discussionsByHref = new Map(discussions.map((item) => [`/grupos/${groupId}/discussoes/${item.id}`, item]));
     const discussionHrefs = new Map([...discussionsByHref].map(([href, item]) => [item.number, href]));
-    const membersByUsername = new Map((data?.members ?? []).map((member) => [member.username.toLowerCase(), member]));
+    const allowed = mentions && new Set(mentions.map((username) => username.toLowerCase()));
+    const members = (data?.members ?? []).filter((member) => !allowed || allowed.has(member.username.toLowerCase()));
+    const membersByUsername = new Map(members.map((member) => [member.username.toLowerCase(), member]));
 
     return (
         <div className={`${PROSE_CLASSES} ${className}`} style={PROSE_VARS}>
@@ -143,7 +149,7 @@ export default function MarkdownView({ content, className = "", emptyText }) {
                 rehypePlugins={[[rehypeSanitize, schema]]}
                 components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername) }}
             >
-                {content}
+                {neutralizeEscapes(content)}
             </ReactMarkdown>
         </div>
     );

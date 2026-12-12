@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import BrandLogo from "components/layout/BrandLogo";
+import NotificationBell from "components/layout/NotificationBell";
 import ColorModeToggle from "components/layout/ColorModeToggle";
 import { ACCOUNT_NAV, MAIN_NAV, isActive } from "components/layout/nav";
 import UserAvatar from "components/layout/UserAvatar";
@@ -51,6 +52,7 @@ export default function AppHeader({ user, onLogout }) {
                 </nav>
 
                 <div className="ml-auto flex items-center gap-1.5">
+                    <NotificationBell />
                     <ColorModeToggle />
                     <div className="hidden md:block">
                         <UserMenu user={user} onLogout={onLogout} />

@@ -3,6 +3,8 @@ import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js"
 import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import mention from "models/mention.js";
+import notification from "models/notification.js";
+import postReference from "models/postReference.js";
 import postRevision from "models/postRevision.js";
 import tag from "models/tag.js";
 import user from "models/user.js";
@@ -150,6 +152,7 @@ const DISCUSSION_SELECT = `
         ), '[]'::json) AS assignees_json,
         ARRAY(SELECT pa.user_id FROM post_assignees pa WHERE pa.post_id = d.id) AS assignee_ids,
         ${postRevision.STATS_SQL("d")},
+        ${postReference.REFERENCES_SQL("d")},
         (SELECT count(*)::int FROM posts c WHERE c.root_id = d.id AND c.deleted_at IS NULL) AS comments_count
     FROM posts d
     JOIN users author ON author.id = d.author_id
@@ -179,6 +182,9 @@ function toDetailJSON(row, { group, membership, viewerId, events = [] }) {
     return {
         ...toSummaryJSON(row),
         content_md: row.content_md,
+        // Só estas citações (#) e menções (@) viram link/destaque: as que valiam quando o texto foi escrito.
+        references: row.reference_numbers ?? [],
+        mentions: row.mentions ?? [],
         // Editada = tem mais de uma versão (post_revisions). updated_at não serve: muda também com comentários,
         // status e atribuições.
         ...postRevision.editInfo(row),
@@ -407,8 +413,8 @@ async function countByGroup(groupId, conditions, values) {
 async function findOneForViewer(viewerId, discussionId) {
     const { row, group, membership } = await loadWithAccess(viewerId, discussionId);
     const events = await listEvents(row.id);
-    const content = await mention.decode(group.id, row.content_md);
-    return toDetailJSON({ ...row, content_md: content }, { group, membership, viewerId, events });
+    const decoded = await mention.decode(group.id, row.content_md);
+    return toDetailJSON({ ...row, content_md: decoded.content, mentions: decoded.mentions }, { group, membership, viewerId, events });
 }
 
 // Histórico da discussão (fechamentos e reaberturas), em ordem cronológica, para a linha do tempo da página.
@@ -497,6 +503,8 @@ async function create(viewerId, groupId, input = {}) {
                 values: [discussionId, assigneeIds, viewerId],
             });
         }
+        await postReference.sync(client, { postId: discussionId, groupId: group.id, content });
+        await notification.syncMentions(client, { postId: discussionId, groupId: group.id, actorId: viewerId, content });
         await tag.setForPost(client, { groupId: group.id, postId: discussionId, tagIds });
         return discussionId;
     });
@@ -521,7 +529,7 @@ async function update(viewerId, discussionId, input = {}) {
     }
 
     const title = hasTitle ? validateTitle(input.title) : row.title;
-    const content = hasContent ? await mention.encode(group.id, validateContent(input.content_md)) : row.content_md;
+    const content = hasContent ? await mention.encode(group.id, validateContent(input.content_md), row.content_md) : row.content_md;
 
     // Salvar sem mudar nada não cria versão nem marca como editada.
     if (title !== row.title || content !== row.content_md) {
@@ -531,6 +539,14 @@ async function update(viewerId, discussionId, input = {}) {
                 values: [row.id, title, content],
             });
             await postRevision.record(client, { postId: row.id, editorId: viewerId, title, contentMd: content });
+            await postReference.sync(client, { postId: row.id, groupId: group.id, content, previousContent: row.content_md });
+            await notification.syncMentions(client, {
+                postId: row.id,
+                groupId: group.id,
+                actorId: viewerId,
+                content,
+                previousContent: row.content_md,
+            });
         });
     }
 

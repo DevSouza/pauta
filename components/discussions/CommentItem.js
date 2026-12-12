@@ -91,6 +91,7 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                         <div className="flex flex-col gap-3 pt-1">
                             <MarkdownEditor
                                 label="Editar comentário"
+                                saved={comment}
                                 hideLabel
                                 value={draft}
                                 onChange={setDraft}
@@ -110,7 +111,7 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                             </div>
                         </div>
                     ) : (
-                        <MarkdownView content={comment.content_md} />
+                        <MarkdownView content={comment.content_md} references={comment.references} mentions={comment.mentions} />
                     )}
                 </div>
 

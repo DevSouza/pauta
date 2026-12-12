@@ -1,4 +1,4 @@
-import { extractReferenceNumbers, findTrigger, MENTION_REGEX, replaceOutsideCode } from "lib/markdownText";
+import { extractMentionNames, extractReferenceNumbers, findTrigger, MENTION_REGEX, neutralizeEscapes, replaceOutsideCode } from "lib/markdownText";
 
 const mentions = (text) => [...text.matchAll(MENTION_REGEX)].map((match) => match[1]);
 
@@ -32,5 +32,18 @@ describe("findTrigger (auto-complete)", () => {
         expect(findTrigger("#", 1)).toBeNull();
         expect(findTrigger("texto\n#", 7)).toBeNull();
         expect(findTrigger("@ana ", 5)).toBeNull();
+    });
+});
+
+describe("barra invertida: escrever sem marcar", () => {
+    test("\\@nome e \\#12 não contam", () => {
+        const text = "\\#1 e \\@ana, mas #2 e @bia";
+        expect(extractReferenceNumbers(text)).toEqual([2]);
+        expect([...extractMentionNames(text)]).toEqual(["bia"]);
+    });
+
+    test("na exibição a barra vira um caractere invisível, sem tocar em código nem em outros escapes", () => {
+        expect(neutralizeEscapes("\\#1 \\@ana")).toBe("#\u20601 @\u2060ana");
+        expect(neutralizeEscapes("`\\#1` e \\# título")).toBe("`\\#1` e \\# título");
     });
 });

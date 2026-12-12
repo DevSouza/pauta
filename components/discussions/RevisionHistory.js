@@ -73,7 +73,12 @@ export default function RevisionHistory({ postId, open, onClose, title = "Histó
                         </header>
                         <div className="flex flex-col gap-3 px-4 py-3">
                             {selected.title !== undefined && <h3 className="text-lg leading-tight">{selected.title}</h3>}
-                            <MarkdownView content={selected.content_md} emptyText="Sem descrição." />
+                            <MarkdownView
+                                content={selected.content_md}
+                                emptyText="Sem descrição."
+                                references={selected.references}
+                                mentions={selected.mentions}
+                            />
                         </div>
                     </section>
                 </div>

@@ -121,6 +121,7 @@ export default function DiscussionPage() {
                         groupId={groupId}
                         showAssignee={false}
                         initialValues={{ title: discussion.title, content_md: discussion.content_md }}
+                        saved={discussion}
                         submitLabel="Salvar alterações"
                         onCancel={() => setEditing(false)}
                         onSubmit={async (payload) => {
@@ -150,7 +151,12 @@ export default function DiscussionPage() {
                             ].filter(Boolean)}
                         />
                         <div className="px-4 py-3 sm:px-5 sm:py-4">
-                            <MarkdownView content={discussion.content_md} emptyText="Sem descrição." />
+                            <MarkdownView
+                                content={discussion.content_md}
+                                emptyText="Sem descrição."
+                                references={discussion.references}
+                                mentions={discussion.mentions}
+                            />
                         </div>
                     </article>
 

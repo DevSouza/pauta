@@ -47,7 +47,8 @@ async function listForViewer(viewerId, postId) {
 
     const postResult = await database.query({
         text: `
-            SELECT p.id, p.group_id, p.parent_id
+            SELECT p.id, p.group_id, p.parent_id,
+                   ARRAY(SELECT ref.number FROM post_references ref WHERE ref.post_id = p.id) AS reference_numbers
             FROM posts p
             LEFT JOIN posts root ON root.id = p.root_id
             WHERE p.id = $1 AND p.deleted_at IS NULL AND (p.root_id IS NULL OR root.deleted_at IS NULL);
@@ -85,7 +86,9 @@ async function listForViewer(viewerId, postId) {
     return result.rows.map((row, index) => ({
         id: row.id,
         ...(isDiscussion ? { title: row.title } : {}),
-        content_md: contents[index],
+        content_md: contents[index].content,
+        references: post.reference_numbers,
+        mentions: contents[index].mentions,
         editor: user.toPublicJSON({
             id: row.editor_id,
             username: row.editor_username,

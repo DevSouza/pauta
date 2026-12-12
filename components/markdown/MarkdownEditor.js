@@ -7,11 +7,24 @@ import MarkdownToolbar, { runFormatAction, shortcutAction, useIsMac } from "comp
 import MarkdownView from "components/markdown/MarkdownView";
 import SuggestionList from "components/markdown/SuggestionList";
 import { useAutocomplete } from "components/markdown/useAutocomplete";
+import { extractMentionNames, extractReferenceNumbers } from "lib/markdownText";
 
 const TABS = [
     { id: "write", label: "Escrever" },
     { id: "preview", label: "Visualizar" },
 ];
+
+// Na edição, repete a regra do servidor: um "#5" ou "@nome" que já era texto comum continua sendo.
+function previewLinks(value, saved) {
+    if (!saved) return {};
+    const oldNumbers = new Set(extractReferenceNumbers(saved.content_md));
+    const oldNames = extractMentionNames(saved.content_md);
+    const kept = new Set((saved.mentions ?? []).map((name) => name.toLowerCase()));
+    return {
+        references: extractReferenceNumbers(value).filter((number) => !oldNumbers.has(number) || saved.references?.includes(number)),
+        mentions: [...extractMentionNames(value)].filter((name) => !oldNames.has(name) || kept.has(name)),
+    };
+}
 
 /**
  * Editor de Markdown com abas Escrever / Visualizar (a visualização renderiza Mermaid) e barra de formatação
@@ -33,6 +46,8 @@ const TABS = [
  * - `name`, `placeholder`, `required`, `disabled`, `autoFocus`, `minHeight` (px, padrão 200).
  * - `characterLimit`: mostra o contador do Primer e marca o campo quando passa do limite.
  * - `caption`: texto de ajuda (padrão: dica de Markdown e Mermaid). `validationMessage`: erro do campo.
+ * - `saved`: o post em edição ({ content_md, references, mentions }), para a pré-visualização não marcar o que já
+ *   estava escrito sem valer como marcação.
  * - `onSubmitShortcut`: chamado com Ctrl/Cmd+Enter (ex.: enviar comentário).
  */
 export default function MarkdownEditor({
@@ -47,10 +62,11 @@ export default function MarkdownEditor({
     autoFocus = false,
     minHeight = 200,
     characterLimit,
-    caption = "Aceita Markdown e diagramas em blocos ```mermaid. Digite @ para mencionar alguém ou # para citar uma discussão.",
+    caption = "Aceita Markdown e diagramas em blocos ```mermaid. @ menciona alguém e # cita uma discussão (use \\@ e \\# para só escrever).",
     validationMessage,
     onSubmitShortcut,
     id,
+    saved,
 }) {
     const [tab, setTab] = useState("write");
     const baseId = useId();
@@ -179,7 +195,7 @@ export default function MarkdownEditor({
                     className="overflow-y-auto px-4 py-3"
                     style={{ minHeight }}
                 >
-                    {!showWrite && <MarkdownView content={value} emptyText="Nada para visualizar ainda." />}
+                    {!showWrite && <MarkdownView content={value} emptyText="Nada para visualizar ainda." {...previewLinks(value, saved)} />}
                 </div>
             </div>
 

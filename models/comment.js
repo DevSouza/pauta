@@ -4,6 +4,8 @@ import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import discussion from "models/discussion.js";
 import mention from "models/mention.js";
+import notification from "models/notification.js";
+import postReference from "models/postReference.js";
 import postRevision from "models/postRevision.js";
 
 // Comentários de uma discussão (Markdown, mesmo suporte da discussão: Mermaid incluso).
@@ -66,6 +68,7 @@ function computePermissions(commentRow, context) {
 const COMMENT_SELECT = `
     SELECT c.id, c.root_id, c.parent_id, c.author_id, c.content_md, c.created_at, c.updated_at, c.deleted_at,
            ${postRevision.STATS_SQL("c")},
+           ${postReference.REFERENCES_SQL("c")},
            ${discussion.USER_COLUMNS("author", "author_user")}
     FROM posts c
     JOIN users author ON author.id = c.author_id
@@ -87,6 +90,8 @@ function toJSON(row, context) {
             deleted: true,
             author: null,
             content_md: null,
+            references: [],
+            mentions: [],
             updated_at: null,
             edited: false,
             edited_at: null,
@@ -100,6 +105,8 @@ function toJSON(row, context) {
         deleted: false,
         author: discussion.pickUser(row, "author_user"),
         content_md: row.content_md,
+        references: row.reference_numbers ?? [],
+        mentions: row.mentions ?? [],
         updated_at: row.updated_at,
         // Editado = tem mais de uma versão (post_revisions); o histórico sai em GET /posts/[id]/revisions.
         ...postRevision.editInfo(row),
@@ -140,7 +147,7 @@ async function listByDiscussion(viewerId, discussionId) {
         group.id,
         rows.map((row) => row.content_md),
     );
-    return rows.map((row, index) => toJSON({ ...row, content_md: contents[index] }, context));
+    return rows.map((row, index) => toJSON({ ...row, content_md: contents[index].content, mentions: contents[index].mentions }, context));
 }
 
 // Novo comentário. `parent_id` (opcional) é o comentário respondido; sem ele (ou com o id da própria discussão), o
@@ -194,6 +201,13 @@ async function create(viewerId, discussionId, input = {}) {
             values: [discussionRow.group_id, parentId, discussionRow.id, viewerId, content],
         });
         await postRevision.record(client, { postId: inserted.rows[0].id, editorId: viewerId, contentMd: content });
+        await postReference.sync(client, { postId: inserted.rows[0].id, groupId: discussionRow.group_id, content });
+        await notification.syncMentions(client, {
+            postId: inserted.rows[0].id,
+            groupId: discussionRow.group_id,
+            actorId: viewerId,
+            content,
+        });
         // Comentário novo conta como atividade: a discussão sobe na lista ordenada por atualização.
         await client.query({ text: "UPDATE posts SET updated_at = now() WHERE id = $1;", values: [discussionRow.id] });
         return inserted.rows[0].id;
@@ -226,8 +240,8 @@ async function loadWithAccess(viewerId, commentId, { forWrite = false } = {}) {
 
 async function findOneForViewer(viewerId, commentId) {
     const { commentRow, context } = await loadWithAccess(viewerId, commentId);
-    const content = await mention.decode(context.group.id, commentRow.content_md);
-    return toJSON({ ...commentRow, content_md: content }, context);
+    const decoded = await mention.decode(context.group.id, commentRow.content_md);
+    return toJSON({ ...commentRow, content_md: decoded.content, mentions: decoded.mentions }, context);
 }
 
 async function update(viewerId, commentId, input = {}) {
@@ -244,7 +258,7 @@ async function update(viewerId, commentId, input = {}) {
         throw new ForbiddenError({ message: "Você não pode editar este comentário.", action: "Só o autor do comentário pode editá-lo." });
     }
 
-    const content = await mention.encode(context.group.id, validateContent(input.content_md));
+    const content = await mention.encode(context.group.id, validateContent(input.content_md), commentRow.content_md);
 
     // Salvar sem mudar o texto não cria versão nem marca como editado.
     if (content !== commentRow.content_md) {
@@ -254,6 +268,19 @@ async function update(viewerId, commentId, input = {}) {
                 values: [commentRow.id, content],
             });
             await postRevision.record(client, { postId: commentRow.id, editorId: viewerId, contentMd: content });
+            await postReference.sync(client, {
+                postId: commentRow.id,
+                groupId: context.group.id,
+                content,
+                previousContent: commentRow.content_md,
+            });
+            await notification.syncMentions(client, {
+                postId: commentRow.id,
+                groupId: context.group.id,
+                actorId: viewerId,
+                content,
+                previousContent: commentRow.content_md,
+            });
         });
     }
 

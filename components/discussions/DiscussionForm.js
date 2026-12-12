@@ -16,7 +16,7 @@ export const CONTENT_MAX_LENGTH = 50000;
 
 // Formulário de discussão (criar ou editar). Na criação também vão atribuídos, tags e datas. `onSubmit(payload)` pode lançar o erro da
 // API, que aparece no formulário. Na edição (`showAssignee={false}`) isso muda na própria página.
-export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onCancel }) {
+export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onCancel, saved }) {
     const [title, setTitle] = useState(initialValues.title ?? "");
     const [content, setContent] = useState(initialValues.content_md ?? "");
     const [assigneeIds, setAssigneeIds] = useState(initialValues.assignee_ids ?? []);
@@ -78,6 +78,7 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
 
                     <MarkdownEditor
                         label="Conteúdo"
+                        saved={saved}
                         value={content}
                         onChange={setContent}
                         characterLimit={CONTENT_MAX_LENGTH}
