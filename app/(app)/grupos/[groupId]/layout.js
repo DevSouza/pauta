@@ -45,6 +45,9 @@ export default function GroupLayout({ children }) {
     }
 
     const base = `/grupos/${group.id}`;
+
+    // Dentro de uma discussão a página ocupa tudo: ela tem o próprio título, o link de volta e o aviso de arquivado.
+    if (pathname.startsWith(`${base}/discussoes/`) && pathname !== `${base}/discussoes/nova`) return children;
     const tabs = [
         {
             href: base,
