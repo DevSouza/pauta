@@ -2,7 +2,9 @@ import database from "infra/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
+import mention from "models/mention.js";
 import postRevision from "models/postRevision.js";
+import tag from "models/tag.js";
 import user from "models/user.js";
 
 // Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e pessoas atribuídas (post_assignees).
@@ -12,6 +14,8 @@ import user from "models/user.js";
 // - Criar: Escritor+.
 // - Editar título/conteúdo: autor (ainda Escritor+) ou Administrador; nunca com a discussão fechada.
 // - Excluir (soft delete): autor (Escritor+) ou Administrador.
+// - Atribuições, tags e datas (início/término): mesmas pessoas que fecham/reabrem, com a discussão aberta.
+// - Menções são gravadas como `<@id>` (models/mention.js) e devolvidas como `@username`.
 // - Fechar/reabrir e mudar as atribuições: Administrador, autor (Escritor+) ou qualquer pessoa atribuída (Comentarista+).
 //   Mudar as atribuições só com a discussão aberta. Atribuídos: até MAX_ASSIGNEES membros ativos, Comentarista+.
 // - Grupo arquivado: tudo somente leitura (requireGroupAccess bloqueia escrita por padrão).
@@ -80,6 +84,25 @@ function validateStatus(status) {
     return status;
 }
 
+// Data "AAAA-MM-DD" ou vazia (null).
+function validateDate(value, label) {
+    if (value === undefined || value === null || value === "") return null;
+    const parsed = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+    if (!parsed || Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(value) || value < "1900" || value > "2200") {
+        throw new ValidationError({ message: `Data de ${label} inválida.`, action: "Use uma data válida no formato AAAA-MM-DD." });
+    }
+    return value;
+}
+
+function validatePeriod(input) {
+    const startDate = validateDate(input.start_date, "início");
+    const endDate = validateDate(input.end_date, "término");
+    if (startDate && endDate && endDate < startDate) {
+        throw new ValidationError({ message: "O término não pode ser antes do início.", action: "Ajuste as datas." });
+    }
+    return { startDate, endDate };
+}
+
 // ---------- Formato público ----------
 
 const USER_COLUMNS = (alias, prefix) => `
@@ -104,6 +127,13 @@ const DISCUSSION_SELECT = `
     SELECT
         d.id, d.group_id, d.number, d.title, d.content_md, d.status, d.author_id,
         d.closed_at, d.closed_by, d.created_at, d.updated_at,
+        to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date,
+        COALESCE((
+            SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) ORDER BY lower(t.name))
+            FROM post_tags pt
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE pt.post_id = d.id
+        ), '[]'::json) AS tags_json,
         ${USER_COLUMNS("author", "author_user")},
         ${USER_COLUMNS("closer", "closer_user")},
         COALESCE((
@@ -136,6 +166,9 @@ function toSummaryJSON(row) {
         author: pickUser(row, "author_user"),
         assignees: (row.assignees_json ?? []).map((assignee) => user.toPublicJSON(assignee)),
         comments_count: row.comments_count,
+        tags: row.tags_json ?? [],
+        start_date: row.start_date,
+        end_date: row.end_date,
         closed_at: row.closed_at,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -368,7 +401,8 @@ async function countByGroup(groupId, conditions, values) {
 async function findOneForViewer(viewerId, discussionId) {
     const { row, group, membership } = await loadWithAccess(viewerId, discussionId);
     const events = await listEvents(row.id);
-    return toDetailJSON(row, { group, membership, viewerId, events });
+    const content = await mention.decode(group.id, row.content_md);
+    return toDetailJSON({ ...row, content_md: content }, { group, membership, viewerId, events });
 }
 
 // Histórico da discussão (fechamentos e reaberturas), em ordem cronológica, para a linha do tempo da página.
@@ -413,9 +447,11 @@ async function listEligibleAssignees(viewerId, groupId) {
 // ---------- Escrita ----------
 
 async function create(viewerId, groupId, input = {}) {
-    const { group, membership } = await authorization.requireGroupAccess(viewerId, groupId, { minRole: ROLES.WRITER });
+    const { group } = await authorization.requireGroupAccess(viewerId, groupId, { minRole: ROLES.WRITER });
     const title = validateTitle(input.title);
-    const content = validateContent(input.content_md);
+    const content = await mention.encode(group.id, validateContent(input.content_md));
+    const tagIds = tag.parseIds(input.tag_ids);
+    const { startDate, endDate } = validatePeriod(input);
     const assigneeIds = parseAssigneeIds(input.assignee_ids);
 
     const discussionId = await database.transaction(async (client) => {
@@ -440,11 +476,11 @@ async function create(viewerId, groupId, input = {}) {
 
         const inserted = await client.query({
             text: `
-                INSERT INTO posts (group_id, number, author_id, title, content_md, status)
-                VALUES ($1, $2, $3, $4, $5, 'open')
+                INSERT INTO posts (group_id, number, author_id, title, content_md, status, start_date, end_date)
+                VALUES ($1, $2, $3, $4, $5, 'open', $6, $7)
                 RETURNING id;
             `,
-            values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content],
+            values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content, startDate, endDate],
         });
         const discussionId = inserted.rows[0].id;
         await postRevision.record(client, { postId: discussionId, editorId: viewerId, title, contentMd: content });
@@ -455,11 +491,11 @@ async function create(viewerId, groupId, input = {}) {
                 values: [discussionId, assigneeIds, viewerId],
             });
         }
+        await tag.setForPost(client, { groupId: group.id, postId: discussionId, tagIds });
         return discussionId;
     });
 
-    const { row } = await loadWithAccess(viewerId, discussionId);
-    return toDetailJSON(row, { group, membership, viewerId });
+    return findOneForViewer(viewerId, discussionId);
 }
 
 async function update(viewerId, discussionId, input = {}) {
@@ -479,7 +515,7 @@ async function update(viewerId, discussionId, input = {}) {
     }
 
     const title = hasTitle ? validateTitle(input.title) : row.title;
-    const content = hasContent ? validateContent(input.content_md) : row.content_md;
+    const content = hasContent ? await mention.encode(group.id, validateContent(input.content_md)) : row.content_md;
 
     // Salvar sem mudar nada não cria versão nem marca como editada.
     if (title !== row.title || content !== row.content_md) {
@@ -586,6 +622,49 @@ async function setAssignees(viewerId, discussionId, rawAssigneeIds) {
     return findOneForViewer(viewerId, row.id);
 }
 
+// Lista completa de tags da discussão (substitui a anterior; vazia remove todas).
+async function setTags(viewerId, discussionId, rawTagIds) {
+    if (rawTagIds === undefined || rawTagIds === null) {
+        throw new ValidationError({ message: "Informe as tags.", action: "Envie `tag_ids` com a lista completa (vazia para remover)." });
+    }
+    const tagIds = tag.parseIds(rawTagIds);
+    const { row, group } = await loadForManaging(viewerId, discussionId, "as tags");
+
+    await database.transaction(async (client) => {
+        await tag.setForPost(client, { groupId: group.id, postId: row.id, tagIds });
+        await client.query({ text: "UPDATE posts SET updated_at = now() WHERE id = $1 AND parent_id IS NULL;", values: [row.id] });
+    });
+
+    return findOneForViewer(viewerId, row.id);
+}
+
+// Data de início e de término (as duas vão no corpo; null ou vazio limpa).
+async function setDates(viewerId, discussionId, input = {}) {
+    if (input.start_date === undefined || input.end_date === undefined) {
+        throw new ValidationError({ message: "Informe as datas.", action: "Envie `start_date` e `end_date` (null para limpar)." });
+    }
+    const { startDate, endDate } = validatePeriod(input);
+    const { row } = await loadForManaging(viewerId, discussionId, "as datas");
+
+    await database.query({
+        text: "UPDATE posts SET start_date = $2, end_date = $3, updated_at = now() WHERE id = $1 AND parent_id IS NULL;",
+        values: [row.id, startDate, endDate],
+    });
+
+    return findOneForViewer(viewerId, row.id);
+}
+
+// Discussão aberta que o usuário pode organizar (atribuições, tags, datas).
+async function loadForManaging(viewerId, discussionId, what) {
+    const access = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    if (access.row.status === "closed") throw readOnlyClosed();
+    assertPermission(computePermissions(access.row, { ...access, viewerId }).can_assign, {
+        message: `Você não pode mudar ${what} desta discussão.`,
+        action: "Só o Administrador do grupo, o autor (Escritor) ou quem está atribuído pode fazer isso.",
+    });
+    return access;
+}
+
 const discussion = {
     TITLE_MAX_LENGTH,
     CONTENT_MAX_LENGTH,
@@ -604,6 +683,8 @@ const discussion = {
     remove,
     setStatus,
     setAssignees,
+    setTags,
+    setDates,
 };
 
 export default discussion;

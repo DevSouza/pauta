@@ -1,9 +1,15 @@
 "use client";
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import MermaidDiagram from "components/markdown/MermaidDiagram";
+import remarkReferences, { MENTION_PREFIX } from "components/markdown/remarkReferences";
+import StatusLabel from "components/ui/StatusLabel";
+import { useReferences } from "hooks/groups/useReferences";
+import { extractReferenceNumbers } from "lib/markdownText";
 
 // Renderiza o Markdown salvo pelo usuário (discussões e comentários).
 //
@@ -83,19 +89,60 @@ const components = {
     },
 };
 
+// Links criados pelo remarkReferences: referência a discussão (status, título e número) e menção a membro.
+function referenceAnchor(discussionsByHref, membersByUsername) {
+    return function Anchor({ node, href, children, ...props }) {
+        const referenced = discussionsByHref.get(href);
+        if (referenced) {
+            return (
+                <Link
+                    href={href}
+                    className="not-prose mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-surface-2 px-1.5 py-0.5 align-middle text-[13px] font-medium text-fg no-underline hover:border-accent"
+                >
+                    <StatusLabel status={referenced.status} size="small" />
+                    <span className="min-w-0 truncate">{referenced.title}</span>
+                    <span className="text-muted">#{referenced.number}</span>
+                </Link>
+            );
+        }
+        if (href?.startsWith(MENTION_PREFIX)) {
+            const member = membersByUsername.get(href.slice(MENTION_PREFIX.length));
+            return (
+                <span className="rounded bg-accent/12 px-1 font-semibold text-accent" title={member?.name}>
+                    {children}
+                </span>
+            );
+        }
+        return components.a({ node, href, children, ...props });
+    };
+}
+
 /**
  *   <MarkdownView content={discussion.content_md} />
  *
  * `emptyText` aparece quando o conteúdo está vazio (útil na aba Visualizar do editor).
  */
 export default function MarkdownView({ content, className = "", emptyText }) {
+    const { groupId } = useParams();
+    const numbers = extractReferenceNumbers(content ?? "");
+    const hasMention = (content ?? "").includes("@");
+    const { data } = useReferences(groupId, { numbers: numbers.join(","), enabled: numbers.length > 0 || hasMention });
+
     if (!content?.trim()) {
         return emptyText ? <p className={`text-[15px] text-muted italic ${className}`}>{emptyText}</p> : null;
     }
 
+    const discussionsByHref = new Map((data?.discussions ?? []).map((item) => [`/grupos/${groupId}/discussoes/${item.id}`, item]));
+    const discussionHrefs = new Map([...discussionsByHref].map(([href, item]) => [item.number, href]));
+    const membersByUsername = new Map((data?.members ?? []).map((member) => [member.username.toLowerCase(), member]));
+
     return (
         <div className={`${PROSE_CLASSES} ${className}`} style={PROSE_VARS}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSanitize, schema]]} components={components}>
+            <ReactMarkdown
+                remarkPlugins={[remarkGfm, [remarkReferences, { discussionHrefs, usernames: new Set(membersByUsername.keys()) }]]}
+                rehypePlugins={[[rehypeSanitize, schema]]}
+                components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername) }}
+            >
                 {content}
             </ReactMarkdown>
         </div>

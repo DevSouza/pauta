@@ -2,6 +2,7 @@ import database from "infra/database.js";
 import { NotFoundError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
 import authorization from "models/authorization.js";
+import mention from "models/mention.js";
 import user from "models/user.js";
 
 // Histórico de versões de discussões e comentários (tabela post_revisions). Cada versão é um retrato completo do post:
@@ -77,10 +78,14 @@ async function listForViewer(viewerId, postId) {
     });
 
     const isDiscussion = post.parent_id === null;
+    const contents = await mention.decodeMany(
+        post.group_id,
+        result.rows.map((row) => row.content_md),
+    );
     return result.rows.map((row, index) => ({
         id: row.id,
         ...(isDiscussion ? { title: row.title } : {}),
-        content_md: row.content_md,
+        content_md: contents[index],
         editor: user.toPublicJSON({
             id: row.editor_id,
             username: row.editor_username,

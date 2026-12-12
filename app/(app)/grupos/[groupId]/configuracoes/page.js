@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Button, Flash, FormControl, Textarea, TextInput } from "@primer/react";
 import { ArchiveIcon, TrashIcon } from "@primer/octicons-react";
 import { mutate as globalMutate } from "swr";
+import TagsSection from "components/groups/TagsSection";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import EmptyState from "components/ui/EmptyState";
 import FormError from "components/ui/FormError";
@@ -41,6 +42,7 @@ export default function GroupSettingsPage() {
         <div className="flex max-w-3xl flex-col gap-10">
             {/* key: o formulário recomeça com os valores salvos quando o grupo muda (ex.: depois de desarquivar). */}
             <EditSection key={`${group.updated_at}-${group.archived_at}`} group={group} onSaved={refresh} />
+            <TagsSection group={group} />
             <ArchiveSection group={group} onChange={refresh} />
             <DeleteSection group={group} />
         </div>

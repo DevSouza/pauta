@@ -20,6 +20,9 @@ export const up = (pgm) => {
         status: { type: "varchar(10)" },
         closed_at: { type: "timestamptz" },
         closed_by: { type: "uuid", references: "users" },
+        // Só discussões: período previsto (opcional).
+        start_date: { type: "date" },
+        end_date: { type: "date" },
         created_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") },
         updated_at: { type: "timestamptz", notNull: true, default: pgm.func("now()") },
         deleted_at: { type: "timestamptz" },
@@ -31,10 +34,11 @@ export const up = (pgm) => {
             (parent_id IS NULL AND root_id IS NULL AND number IS NOT NULL AND title IS NOT NULL AND status IS NOT NULL)
             OR
             (parent_id IS NOT NULL AND root_id IS NOT NULL AND number IS NULL AND title IS NULL AND status IS NULL
-             AND closed_at IS NULL AND closed_by IS NULL)
+             AND closed_at IS NULL AND closed_by IS NULL AND start_date IS NULL AND end_date IS NULL)
         `,
     });
     pgm.addConstraint("posts", "posts_not_own_parent_check", { check: "parent_id IS NULL OR parent_id <> id" });
+    pgm.addConstraint("posts", "posts_dates_order_check", { check: "start_date IS NULL OR end_date IS NULL OR end_date >= start_date" });
     pgm.addConstraint("posts", "posts_status_check", { check: "status IS NULL OR status IN ('open', 'closed')" });
     pgm.addConstraint("posts", "posts_closed_consistency_check", {
         check: "status IS NULL OR (status = 'open' AND closed_at IS NULL AND closed_by IS NULL) OR (status = 'closed' AND closed_at IS NOT NULL)",

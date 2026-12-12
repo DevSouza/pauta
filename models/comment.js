@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js"
 import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import discussion from "models/discussion.js";
+import mention from "models/mention.js";
 import postRevision from "models/postRevision.js";
 
 // Comentários de uma discussão (Markdown, mesmo suporte da discussão: Mermaid incluso).
@@ -134,7 +135,12 @@ async function listByDiscussion(viewerId, discussionId) {
         values: [discussionRow.id],
     });
     const context = { discussionRow, group, membership, viewerId };
-    return withoutDeadBranches(result.rows).map((row) => toJSON(row, context));
+    const rows = withoutDeadBranches(result.rows);
+    const contents = await mention.decodeMany(
+        group.id,
+        rows.map((row) => row.content_md),
+    );
+    return rows.map((row, index) => toJSON({ ...row, content_md: contents[index] }, context));
 }
 
 // Novo comentário. `parent_id` (opcional) é o comentário respondido; sem ele (ou com o id da própria discussão), o
@@ -156,7 +162,7 @@ async function create(viewerId, discussionId, input = {}) {
         });
     }
 
-    const content = validateContent(input.content_md);
+    const content = await mention.encode(access.group.id, validateContent(input.content_md));
     const requestedParent = input.parent_id ?? null;
 
     const commentId = await database.transaction(async (client) => {
@@ -220,7 +226,8 @@ async function loadWithAccess(viewerId, commentId, { forWrite = false } = {}) {
 
 async function findOneForViewer(viewerId, commentId) {
     const { commentRow, context } = await loadWithAccess(viewerId, commentId);
-    return toJSON(commentRow, context);
+    const content = await mention.decode(context.group.id, commentRow.content_md);
+    return toJSON({ ...commentRow, content_md: content }, context);
 }
 
 async function update(viewerId, commentId, input = {}) {
@@ -237,7 +244,7 @@ async function update(viewerId, commentId, input = {}) {
         throw new ForbiddenError({ message: "Você não pode editar este comentário.", action: "Só o autor do comentário pode editá-lo." });
     }
 
-    const content = validateContent(input.content_md);
+    const content = await mention.encode(context.group.id, validateContent(input.content_md));
 
     // Salvar sem mudar o texto não cria versão nem marca como editado.
     if (content !== commentRow.content_md) {

@@ -1,9 +1,12 @@
 "use client";
 
 import { FormControl, Textarea } from "@primer/react";
+import { useParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import MarkdownToolbar, { runFormatAction, shortcutAction, useIsMac } from "components/markdown/MarkdownToolbar";
 import MarkdownView from "components/markdown/MarkdownView";
+import SuggestionList from "components/markdown/SuggestionList";
+import { useAutocomplete } from "components/markdown/useAutocomplete";
 
 const TABS = [
     { id: "write", label: "Escrever" },
@@ -44,7 +47,7 @@ export default function MarkdownEditor({
     autoFocus = false,
     minHeight = 200,
     characterLimit,
-    caption = "Aceita Markdown e diagramas em blocos ```mermaid.",
+    caption = "Aceita Markdown e diagramas em blocos ```mermaid. Digite @ para mencionar alguém ou # para citar uma discussão.",
     validationMessage,
     onSubmitShortcut,
     id,
@@ -55,6 +58,10 @@ export default function MarkdownEditor({
     const showWrite = tab === "write";
     const textareaRef = useRef(null);
     const isMac = useIsMac();
+    const { groupId } = useParams();
+    const containerRef = useRef(null);
+    const autocomplete = useAutocomplete({ groupId, textareaRef, containerRef, onChange });
+    const listId = `${baseId}-suggestions`;
 
     function format(action) {
         runFormatAction(textareaRef.current, action, onChange);
@@ -69,6 +76,8 @@ export default function MarkdownEditor({
     }
 
     function onKeyDown(event) {
+        if (autocomplete.handleKeyDown(event)) return;
+
         if (onSubmitShortcut && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             onSubmitShortcut();
@@ -86,9 +95,9 @@ export default function MarkdownEditor({
         <FormControl id={fieldId} required={required} disabled={disabled}>
             <FormControl.Label visuallyHidden={hideLabel}>{label}</FormControl.Label>
 
-            <div className="w-full overflow-hidden rounded-lg border border-border-strong bg-surface focus-within:border-accent">
+            <div className="w-full rounded-lg border border-border-strong bg-surface focus-within:border-accent">
                 {/* Abas à esquerda e barra de formatação à direita; no celular a barra sobe para uma linha própria. */}
-                <div className="flex flex-col-reverse gap-1 border-b border-border bg-surface-2 px-2 pt-1.5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex flex-col-reverse gap-1 rounded-t-lg border-b border-border bg-surface-2 px-2 pt-1.5 sm:flex-row sm:items-end sm:justify-between">
                     <div role="tablist" aria-label={`Modo do editor: ${label}`} className="flex gap-1">
                         {TABS.map((t) => {
                             const selected = tab === t.id;
@@ -121,31 +130,45 @@ export default function MarkdownEditor({
                 </div>
 
                 <div role="tabpanel" id={`${baseId}-panel-write`} aria-labelledby={`${baseId}-tab-write`} hidden={!showWrite} className="p-2">
-                    {/* O FormControl do Primer só liga label/legenda a um campo que seja filho direto; aqui o campo fica
+                    <div ref={containerRef} className="relative">
+                        {/* O FormControl do Primer só liga label/legenda a um campo que seja filho direto; aqui o campo fica
                         dentro da aba, então id, required e aria-describedby são ligados à mão (mesmos ids do Primer). */}
-                    <Textarea
-                        ref={textareaRef}
-                        block
-                        id={fieldId}
-                        required={required}
-                        disabled={disabled}
-                        aria-invalid={validationMessage ? true : undefined}
-                        aria-describedby={
-                            [validationMessage && `${fieldId}-validationMessage`, caption && `${fieldId}-caption`].filter(Boolean).join(" ") ||
-                            undefined
-                        }
-                        name={name}
-                        value={value}
-                        onChange={(event) => onChange?.(event.target.value)}
-                        onKeyDown={onKeyDown}
-                        placeholder={placeholder}
-                        autoFocus={autoFocus}
-                        resize="vertical"
-                        minHeight={minHeight}
-                        characterLimit={characterLimit}
-                        validationStatus={validationMessage ? "error" : undefined}
-                        className="font-mono text-[13px]"
-                    />
+                        <Textarea
+                            ref={textareaRef}
+                            block
+                            id={fieldId}
+                            required={required}
+                            disabled={disabled}
+                            aria-invalid={validationMessage ? true : undefined}
+                            aria-describedby={
+                                [validationMessage && `${fieldId}-validationMessage`, caption && `${fieldId}-caption`].filter(Boolean).join(" ") ||
+                                undefined
+                            }
+                            name={name}
+                            value={value}
+                            onChange={(event) => {
+                                onChange?.(event.target.value);
+                                autocomplete.refresh();
+                            }}
+                            onClick={autocomplete.refresh}
+                            onKeyUp={(event) => {
+                                if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) autocomplete.refresh();
+                            }}
+                            onBlur={autocomplete.close}
+                            aria-autocomplete="list"
+                            aria-controls={autocomplete.open ? listId : undefined}
+                            aria-activedescendant={autocomplete.open ? `${listId}-${autocomplete.index}` : undefined}
+                            onKeyDown={onKeyDown}
+                            placeholder={placeholder}
+                            autoFocus={autoFocus}
+                            resize="vertical"
+                            minHeight={minHeight}
+                            characterLimit={characterLimit}
+                            validationStatus={validationMessage ? "error" : undefined}
+                            className="font-mono text-[13px]"
+                        />
+                        {autocomplete.open && <SuggestionList id={listId} autocomplete={autocomplete} />}
+                    </div>
                 </div>
 
                 <div

@@ -6,18 +6,25 @@ import FormError from "components/ui/FormError";
 import MarkdownEditor from "components/markdown/MarkdownEditor";
 import { AssigneeList, AssigneeMenu } from "components/discussions/AssigneeMenu";
 import { useAssignees } from "hooks/discussions/useDiscussions";
+import DateFields from "components/discussions/DateFields";
+import { TagList } from "components/tags/TagLabel";
+import TagMenu from "components/tags/TagMenu";
+import { useTags } from "hooks/groups/useReferences";
 
 export const TITLE_MAX_LENGTH = 200;
 export const CONTENT_MAX_LENGTH = 50000;
 
-// Formulário de discussão (criar ou editar). `onSubmit({ title, content_md, assignee_ids? })` pode lançar o erro da
-// API, que aparece no formulário. Na edição (`showAssignee={false}`) as atribuições mudam na própria página.
+// Formulário de discussão (criar ou editar). Na criação também vão atribuídos, tags e datas. `onSubmit(payload)` pode lançar o erro da
+// API, que aparece no formulário. Na edição (`showAssignee={false}`) isso muda na própria página.
 export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onCancel }) {
     const [title, setTitle] = useState(initialValues.title ?? "");
     const [content, setContent] = useState(initialValues.content_md ?? "");
     const [assigneeIds, setAssigneeIds] = useState(initialValues.assignee_ids ?? []);
     const { data: candidates } = useAssignees(groupId, { enabled: showAssignee });
     const candidatesById = new Map((candidates ?? []).map(({ user }) => [user.id, user]));
+    const [tagIds, setTagIds] = useState([]);
+    const { data: tags } = useTags(showAssignee ? groupId : null);
+    const [dates, setDates] = useState({ start_date: "", end_date: "" });
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [titleError, setTitleError] = useState(null);
@@ -34,7 +41,12 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
         setError(null);
         try {
             const payload = { title: title.trim(), content_md: content };
-            if (showAssignee) payload.assignee_ids = assigneeIds;
+            if (showAssignee) {
+                payload.assignee_ids = assigneeIds;
+                payload.tag_ids = tagIds;
+                payload.start_date = dates.start_date || null;
+                payload.end_date = dates.end_date || null;
+            }
             await onSubmit(payload);
         } catch (submitError) {
             setError(submitError);
@@ -87,6 +99,20 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
                         Quem vai conduzir a discussão até a decisão. Até 10 pessoas, com papel de Comentarista ou acima.
                     </span>
                 </div>
+            )}
+
+            {showAssignee && (
+                <>
+                    <div className="flex flex-col items-start gap-2">
+                        <span className="text-sm font-semibold text-fg">Tags</span>
+                        <TagList tags={(tags ?? []).filter((tag) => tagIds.includes(tag.id))} emptyText="Sem tags" />
+                        <TagMenu groupId={groupId} selectedIds={tagIds} onChange={setTagIds} />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <span className="text-sm font-semibold text-fg">Datas (opcional)</span>
+                        <DateFields value={dates} onChange={setDates} />
+                    </div>
+                </>
             )}
 
             <FormError error={error} />

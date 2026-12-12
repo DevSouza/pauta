@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { RelativeTime } from "@primer/react";
-import { CommentIcon } from "@primer/octicons-react";
+import { CalendarIcon } from "@primer/octicons-react";
 import StatusLabel from "components/ui/StatusLabel";
 import UserName from "components/discussions/UserName";
 import { AssigneeAvatars } from "components/discussions/AssigneeMenu";
+import { TagList } from "components/tags/TagLabel";
+import { formatPeriod } from "lib/dates";
 
 // Uma linha da lista de discussões do grupo (resumo da API: sem o conteúdo).
 export default function DiscussionListItem({ groupId, discussion }) {
@@ -31,6 +33,17 @@ export default function DiscussionListItem({ groupId, discussion }) {
                         atualizada <RelativeTime date={new Date(discussion.updated_at)} lang="pt-BR" />
                     </span>
                 </p>
+                {(discussion.tags.length > 0 || discussion.start_date || discussion.end_date) && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted">
+                        <TagList tags={discussion.tags} />
+                        {(discussion.start_date || discussion.end_date) && (
+                            <span className="inline-flex items-center gap-1">
+                                <CalendarIcon size={14} />
+                                {formatPeriod(discussion.start_date, discussion.end_date)}
+                            </span>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="flex shrink-0 items-center gap-4 text-[13px] text-muted sm:justify-end">
@@ -39,11 +52,6 @@ export default function DiscussionListItem({ groupId, discussion }) {
                         Atribuídos:
                     </span>
                     <AssigneeAvatars assignees={discussion.assignees} />
-                </span>
-                <span className="inline-flex items-center gap-1" title={`${discussion.comments_count} comentários`}>
-                    <CommentIcon size={14} />
-                    <span className="tabular">{discussion.comments_count}</span>
-                    <span className="sr-only">comentários</span>
                 </span>
             </div>
         </li>

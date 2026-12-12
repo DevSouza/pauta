@@ -16,6 +16,7 @@ import { AssigneeList, AssigneeMenu } from "components/discussions/AssigneeMenu"
 import CommentComposer from "components/discussions/CommentComposer";
 import CommentThread from "components/discussions/CommentThread";
 import DiscussionForm from "components/discussions/DiscussionForm";
+import DiscussionMeta from "components/discussions/DiscussionMeta";
 import ReadOnlyNotice from "components/discussions/ReadOnlyNotice";
 import PostHeader from "components/discussions/PostHeader";
 import UserName from "components/discussions/UserName";
@@ -35,7 +36,7 @@ export default function DiscussionPage() {
 
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const [busy, setBusy] = useState(null); // "status" | "assignees"
+    const [busy, setBusy] = useState(null); // "status" | "assignees" | "tags" | "dates"
     const [actionError, setActionError] = useState(null);
 
     async function refreshAll() {
@@ -173,6 +174,18 @@ export default function DiscussionPage() {
                                 />
                             )}
                         </div>
+                        <DiscussionMeta
+                            groupId={groupId}
+                            discussion={discussion}
+                            canManage={permissions.can_assign}
+                            busy={busy}
+                            onSaveTags={(tagIds) =>
+                                run("tags", () => api(`/api/v1/discussions/${discussion.id}/tags`, { method: "PUT", body: { tag_ids: tagIds } }))
+                            }
+                            onSaveDates={(dates) =>
+                                run("dates", () => api(`/api/v1/discussions/${discussion.id}/dates`, { method: "PUT", body: dates }))
+                            }
+                        />
                     </aside>
                 </div>
             )}
@@ -180,8 +193,8 @@ export default function DiscussionPage() {
             <FormError error={actionError} />
 
             <section className="flex flex-col gap-4" aria-labelledby="comentarios">
-                <h2 id="comentarios" className="text-lg">
-                    {discussion.comments_count === 1 ? "1 comentário" : `${discussion.comments_count} comentários`}
+                <h2 id="comentarios" className="sr-only">
+                    Comentários
                 </h2>
 
                 <FormError error={commentsError} />

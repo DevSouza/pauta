@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionList, ActionMenu, Spinner } from "@primer/react";
+import { ActionList, ActionMenu, Spinner, Tooltip } from "@primer/react";
 import { PeopleIcon } from "@primer/octicons-react";
 import RoleLabel from "components/ui/RoleLabel";
 import UserAvatar from "components/layout/UserAvatar";
@@ -117,18 +117,21 @@ export function AssigneeAvatars({ assignees = [] }) {
     const hidden = assignees.length - visible.length;
 
     return (
-        <span className="inline-flex items-center" title={`Atribuída a ${names}`}>
-            <span className="sr-only">Atribuída a {names}</span>
-            <span aria-hidden="true" className="flex -space-x-1.5">
-                {visible.map((assignee) => (
-                    <UserAvatar key={assignee.id} user={assignee} size="sm" className="outline-2 outline-surface" />
-                ))}
-            </span>
-            {hidden > 0 && (
-                <span aria-hidden="true" className="ml-1 text-xs tabular">
-                    +{hidden}
+        <Tooltip text={names} direction="n">
+            {/* relative z-10: o link do título cobre a linha inteira; sem isso o mouse não chega à dica. */}
+            <button type="button" className="relative z-10 inline-flex cursor-default items-center rounded-full">
+                <span className="sr-only">Atribuída a {names}</span>
+                <span aria-hidden="true" className="flex -space-x-1.5">
+                    {visible.map((assignee) => (
+                        <UserAvatar key={assignee.id} user={assignee} size="sm" className="outline-2 outline-surface" />
+                    ))}
                 </span>
-            )}
-        </span>
+                {hidden > 0 && (
+                    <span aria-hidden="true" className="ml-1 text-xs tabular">
+                        +{hidden}
+                    </span>
+                )}
+            </button>
+        </Tooltip>
     );
 }
