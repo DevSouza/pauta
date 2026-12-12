@@ -17,10 +17,21 @@ export function assertUuid(value, { message, action } = {}) {
     return value;
 }
 
-// IP do cliente para rate limit e registro de sessões. Na Vercel, `x-real-ip` e `x-forwarded-for` são definidos
-// pela própria plataforma (o valor enviado pelo cliente é sobrescrito). Em desenvolvimento e nos testes, o cliente
-// pode mandar `x-real-ip` para simular IPs diferentes.
+// IP do cliente para rate limit e registro de sessões.
+//
+// `x-real-ip` e `x-forwarded-for` só são confiáveis quando um proxy na frente do app os sobrescreve. A Vercel faz
+// isso (o valor enviado pelo cliente é descartado), então lá eles valem sempre (`VERCEL=1`, definido pela própria
+// plataforma). Em qualquer outro lugar, só com `TRUST_PROXY_HEADERS=true` (desenvolvimento e testes, que mandam
+// `x-real-ip` para simular IPs diferentes; ou um proxy próprio que sobrescreva os headers). Sem isso, um cliente
+// poderia trocar de "IP" a cada tentativa e escapar do rate limit por IP; aí todos caem em "unknown" (os limites por
+// conta e por e-mail continuam valendo).
+function proxyHeadersTrusted() {
+    return process.env.VERCEL === "1" || process.env.TRUST_PROXY_HEADERS === "true";
+}
+
 export function getClientIp(request) {
+    if (!proxyHeadersTrusted()) return "unknown";
+
     const realIp = request.headers.get("x-real-ip");
     if (realIp) return realIp.trim().slice(0, 64);
 

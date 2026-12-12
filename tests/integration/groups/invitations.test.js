@@ -1,14 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import {
-    call,
-    getMembership,
-    groupWithAdmin,
-    inviteAndGetToken,
-    lastEmailId,
-    memberWithRole,
-    waitForInvitationEmail,
-} from "tests/integration/groups/helpers.js";
+import { call, getMembership, groupWithAdmin, inviteAndGetToken, memberWithRole, waitForInvitationEmail } from "tests/integration/groups/helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -183,12 +175,12 @@ describe("aceitar e recusar", () => {
         const list = await call("GET", `/api/v1/groups/${group.id}/invitations`, { cookie });
         expect(list.body[0].status).toBe("expired");
 
-        const previousId = await lastEmailId(invited.user.email);
+        const cursor = await orchestrator.mailCursor(invited.user.email);
         const resent = await call("POST", `/api/v1/groups/${group.id}/invitations/${invitation.id}/resend`, { cookie });
         expect(resent.status).toBe(200);
         expect(resent.body.status).toBe("pending");
 
-        const { token: newToken } = await waitForInvitationEmail(invited.user.email, previousId);
+        const { token: newToken } = await waitForInvitationEmail(invited.user.email, cursor);
         expect(newToken).not.toBe(token);
         expect((await call("POST", `/api/v1/invitations/${newToken}/accept`, { cookie: invited.cookie })).status).toBe(200);
     });

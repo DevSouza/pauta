@@ -9,6 +9,7 @@ import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
 import RoleLabel from "components/ui/RoleLabel";
 import { useGroup } from "hooks/groups/useGroups";
+import useDocumentTitle from "hooks/useDocumentTitle";
 
 // Cabeçalho do grupo com as abas Discussões | Membros | Configurações. As páginas de discussões (frente 2C) e as de
 // membros/configurações (2B) são renderizadas dentro. A página só aparece depois de confirmar o acesso ao grupo: para
@@ -17,6 +18,7 @@ export default function GroupLayout({ children }) {
     const { groupId } = useParams();
     const pathname = usePathname();
     const { data: group, error, isLoading, mutate } = useGroup(groupId);
+    useDocumentTitle(group?.name);
 
     if (isLoading) return <LoadingState label="Carregando grupo…" />;
 

@@ -25,8 +25,6 @@ services:
             - "5435:5432"
         volumes:
             - database-data:/var/lib/postgresql/data
-            # Roda só na primeira vez (volume vazio): cria o banco `pauta_test`, separado do de desenvolvimento.
-            - ./database/init:/docker-entrypoint-initdb.d:ro
         healthcheck:
             # -h 127.0.0.1: durante o initdb o servidor temporário só escuta no socket Unix; sem o -h o healthcheck
             # passaria antes de o banco de verdade estar no ar.

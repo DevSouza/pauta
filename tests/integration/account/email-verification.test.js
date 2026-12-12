@@ -1,6 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import { call, login, newSignup, mailSince } from "./helpers.js";
+import { call, login, newSignup } from "./helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -9,9 +9,9 @@ beforeAll(async () => {
 });
 
 async function signupAndGetToken(data = newSignup()) {
-    const since = await mailSince();
+    const cursor = await orchestrator.mailCursor(data.email);
     await call("/api/v1/users", { method: "POST", body: data });
-    const message = await orchestrator.getLastEmail(data.email, { since });
+    const message = await orchestrator.getLastEmail(data.email, { after: cursor });
     return { data, token: orchestrator.extractTokenFromLink(orchestrator.extractLink(message.text, "/confirmar-email/")) };
 }
 
@@ -53,7 +53,7 @@ describe("confirmação de e-mail", () => {
 
     test("reenviar: mesma resposta exista ou não a conta; só a conta pendente recebe e-mail", async () => {
         const { data } = await signupAndGetToken();
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(data.email);
 
         const pending = await call("/api/v1/email-verifications", { method: "POST", body: { login: data.username } });
         const unknown = await call("/api/v1/email-verifications", { method: "POST", body: { email: orchestrator.uniqueEmail() } });
@@ -62,7 +62,7 @@ describe("confirmação de e-mail", () => {
         expect(unknown.status).toBe(200);
         expect(pending.body).toEqual(unknown.body);
 
-        const message = await orchestrator.getLastEmail(data.email, { since });
+        const message = await orchestrator.getLastEmail(data.email, { after: cursor });
         expect(message.subject).toBe("Confirme seu e-mail no Pauta");
     });
 

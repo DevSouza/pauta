@@ -1,8 +1,8 @@
 import BrandLogo from "components/layout/BrandLogo";
 import ColorModeToggle from "components/layout/ColorModeToggle";
+import AuthActions from "components/landing/AuthActions";
 import DiscussionDemo from "components/landing/DiscussionDemo";
 import {
-    ArrowRightIcon,
     CalendarIcon,
     ChatIcon,
     CheckCircleIcon,
@@ -207,7 +207,10 @@ function SiteHeader() {
                         </a>
                     ))}
                 </nav>
-                <ColorModeToggle />
+                <div className="flex items-center gap-1 sm:gap-2">
+                    <ColorModeToggle />
+                    <AuthActions variant="header" />
+                </div>
             </Container>
         </header>
     );
@@ -221,7 +224,7 @@ function Hero() {
                 <div className="flex min-w-0 flex-col items-start gap-6">
                     <span className="enter chip gap-2 py-1 pr-3 pl-1" style={{ "--d": "0ms" }}>
                         <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">MVP</span>
-                        Em desenvolvimento
+                        Primeira versão no ar
                     </span>
                     <h1 className="enter text-4xl leading-[1.04] tracking-[-0.035em] text-balance sm:text-5xl xl:text-6xl" style={{ "--d": "60ms" }}>
                         Toda decisão do time, registrada e <span className="text-accent">com dono</span>.
@@ -231,13 +234,7 @@ function Hero() {
                         assunto não se perde no chat.
                     </p>
                     <div className="enter flex flex-wrap gap-3" style={{ "--d": "180ms" }}>
-                        <a href="#como-funciona" className="btn-primary group">
-                            Ver como funciona
-                            <ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
-                        </a>
-                        <a href="#roadmap" className="btn-secondary">
-                            O que vem por aí
-                        </a>
+                        <AuthActions variant="hero" />
                     </div>
                     <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
                         {HERO_FACTS.map((fact) => (
@@ -464,7 +461,7 @@ function SiteFooter() {
     return (
         <footer className="border-t border-border">
             <Container className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-7 text-sm text-muted">
-                <span>Pauta · em desenvolvimento</span>
+                <span>Pauta · primeira versão</span>
                 <span>
                     Um projeto de{" "}
                     <a href="https://devsouza.com.br" className="font-medium text-accent underline-offset-4 hover:underline">

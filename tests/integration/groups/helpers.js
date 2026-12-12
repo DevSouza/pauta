@@ -1,4 +1,3 @@
-import retry from "async-retry";
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
 
@@ -74,28 +73,10 @@ export async function getMembership(groupId, userId) {
     return result.rows[0];
 }
 
-const MAILPIT_URL = process.env.MAILPIT_URL || "http://localhost:8026";
-
-// Id do e-mail mais recente para `to` (ou null). Usado para esperar um e-mail **novo** comparando ids, e não datas:
-// o relógio do container do Mailpit pode estar alguns segundos atrás do host (ex.: logo depois de reiniciar o WSL),
-// e aí o filtro `since` do orchestrator.getLastEmail descartaria a mensagem nova.
-export async function lastEmailId(to) {
-    const query = encodeURIComponent(`to:"${to}"`);
-    const response = await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}&limit=1`);
-    const { messages = [] } = await response.json();
-    return messages[0]?.ID ?? null;
-}
-
-// Espera um e-mail para `to` diferente de `previousId` e devolve `{ message, token }` do link /convites/<token>.
-export async function waitForInvitationEmail(to, previousId) {
-    const message = await retry(
-        async () => {
-            const latest = await orchestrator.getLastEmail(to);
-            if (latest.id === previousId) throw new Error(`Nenhum e-mail novo para ${to}`);
-            return latest;
-        },
-        { retries: 40, minTimeout: 250, maxTimeout: 250 },
-    );
+// Espera um e-mail **novo** para `to` (que não existia no `cursor` de orchestrator.mailCursor) e devolve
+// `{ message, link, token }` do link /convites/<token>.
+export async function waitForInvitationEmail(to, cursor) {
+    const message = await orchestrator.getLastEmail(to, { after: cursor });
     const link = orchestrator.extractLink(message.text, "/convites/");
     return { message, link, token: orchestrator.extractTokenFromLink(link) };
 }
@@ -103,11 +84,11 @@ export async function waitForInvitationEmail(to, previousId) {
 // Convida pela API e devolve o token do link enviado por e-mail.
 export async function inviteAndGetToken({ groupId, cookie, email, role = "writer" }) {
     const to = email.toLowerCase();
-    const previousId = await lastEmailId(to);
+    const cursor = await orchestrator.mailCursor(to);
     const response = await call("POST", `/api/v1/groups/${groupId}/invitations`, { cookie, body: { email, role } });
     if (response.status !== 201 && response.status !== 200) {
         throw new Error(`Convite falhou: ${response.status} ${JSON.stringify(response.body)}`);
     }
-    const { message, link, token } = await waitForInvitationEmail(to, previousId);
+    const { message, link, token } = await waitForInvitationEmail(to, cursor);
     return { token, invitation: response.body, message, link };
 }

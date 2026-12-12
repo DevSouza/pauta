@@ -1,6 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import { call, login, mailSince } from "./helpers.js";
+import { call, login } from "./helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -70,7 +70,7 @@ describe("DELETE /api/v1/user (desativar conta)", () => {
 
         const first = await login(member.email, member.password);
         const second = await login(member.email, member.password);
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(member.email);
 
         const response = await call("/api/v1/user", { method: "DELETE", cookie: first.cookie, body: { password: member.password } });
         expect(response.status).toBe(200);
@@ -90,7 +90,7 @@ describe("DELETE /api/v1/user (desativar conta)", () => {
         const assignee = (await database.query({ text: "SELECT assignee_id FROM discussions WHERE id = $1;", values: [discussion.id] })).rows[0];
         expect(assignee.assignee_id).toBeNull();
 
-        expect((await orchestrator.getLastEmail(member.email, { since })).subject).toBe("Sua conta do Pauta foi desativada");
+        expect((await orchestrator.getLastEmail(member.email, { after: cursor })).subject).toBe("Sua conta do Pauta foi desativada");
     });
 });
 
@@ -148,7 +148,7 @@ describe("reativação pelo login", () => {
 
     test("conta desativada não aparece como disponível no cadastro (e-mail continua reservado)", async () => {
         const created = await orchestrator.createUser({ deleted: true });
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(created.email);
         const response = await call("/api/v1/users", {
             method: "POST",
             body: { name: "Outra", username: orchestrator.uniqueUsername(), email: created.email, password: "uma-senha-boa-123" },
@@ -156,6 +156,6 @@ describe("reativação pelo login", () => {
         expect(response.status).toBe(201);
         const count = (await database.query({ text: "SELECT count(*)::int AS n FROM users WHERE email = $1;", values: [created.email] })).rows[0].n;
         expect(count).toBe(1);
-        expect((await orchestrator.getLastEmail(created.email, { since })).subject).toBe("Você já tem uma conta no Pauta");
+        expect((await orchestrator.getLastEmail(created.email, { after: cursor })).subject).toBe("Você já tem uma conta no Pauta");
     });
 });

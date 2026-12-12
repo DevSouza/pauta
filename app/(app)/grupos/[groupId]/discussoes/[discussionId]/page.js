@@ -20,6 +20,7 @@ import DiscussionForm from "components/discussions/DiscussionForm";
 import ReadOnlyNotice from "components/discussions/ReadOnlyNotice";
 import UserName from "components/discussions/UserName";
 import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
+import useDocumentTitle from "hooks/useDocumentTitle";
 
 // Página de uma discussão: conteúdo em Markdown (com Mermaid), status, responsável, ações e comentários.
 // O que aparece segue `discussion.permissions`, calculadas pela API para o usuário atual.
@@ -30,6 +31,7 @@ export default function DiscussionPage() {
 
     const { data: discussion, error, isLoading, mutate: mutateDiscussion } = useDiscussion(discussionId);
     const { data: comments, error: commentsError, mutate: mutateComments } = useComments(discussionId);
+    useDocumentTitle(discussion ? `#${discussion.number} ${discussion.title}` : null);
 
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);

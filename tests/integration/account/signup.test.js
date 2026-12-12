@@ -1,6 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import { call, login, newSignup, mailSince } from "./helpers.js";
+import { call, login, newSignup } from "./helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -11,7 +11,7 @@ beforeAll(async () => {
 describe("POST /api/v1/users (cadastro)", () => {
     test("cria a conta sem e-mail confirmado e envia o link de confirmação", async () => {
         const data = newSignup({ email: orchestrator.uniqueEmail("Ana.MAIUSC") });
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(data.email);
 
         const response = await call("/api/v1/users", { method: "POST", body: data });
 
@@ -25,22 +25,22 @@ describe("POST /api/v1/users (cadastro)", () => {
         expect(row.email_verified_at).toBeNull();
         expect(row.password_hash).toMatch(/^\$argon2id\$/);
 
-        const message = await orchestrator.getLastEmail(data.email.toLowerCase(), { since });
+        const message = await orchestrator.getLastEmail(data.email.toLowerCase(), { after: cursor });
         expect(message.subject).toBe("Confirme seu e-mail no Pauta");
         expect(orchestrator.extractLink(message.text, "/confirmar-email/")).toContain(orchestrator.BASE_URL);
     });
 
     test("propaga um `next` seguro no link de confirmação e descarta um externo", async () => {
         const safe = newSignup({ next: "/convites/abc" });
-        let since = await mailSince();
+        let cursor = await orchestrator.mailCursor(safe.email);
         await call("/api/v1/users", { method: "POST", body: safe });
-        let link = orchestrator.extractLink((await orchestrator.getLastEmail(safe.email, { since })).text, "/confirmar-email/");
+        let link = orchestrator.extractLink((await orchestrator.getLastEmail(safe.email, { after: cursor })).text, "/confirmar-email/");
         expect(new URL(link).searchParams.get("next")).toBe("/convites/abc");
 
         const unsafe = newSignup({ next: "//malicioso.example/x" });
-        since = await mailSince();
+        cursor = await orchestrator.mailCursor(unsafe.email);
         await call("/api/v1/users", { method: "POST", body: unsafe });
-        link = orchestrator.extractLink((await orchestrator.getLastEmail(unsafe.email, { since })).text, "/confirmar-email/");
+        link = orchestrator.extractLink((await orchestrator.getLastEmail(unsafe.email, { after: cursor })).text, "/confirmar-email/");
         expect(new URL(link).searchParams.has("next")).toBe(false);
     });
 
@@ -63,7 +63,7 @@ describe("POST /api/v1/users (cadastro)", () => {
 
     test("e-mail de conta confirmada: mesma resposta de sucesso, nenhuma conta criada e aviso para o dono", async () => {
         const existing = await orchestrator.createUser();
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(existing.email);
         const data = newSignup({ email: existing.email.toUpperCase() });
 
         const response = await call("/api/v1/users", { method: "POST", body: data });
@@ -74,7 +74,7 @@ describe("POST /api/v1/users (cadastro)", () => {
             .rows[0].n;
         expect(count).toBe(1);
 
-        const message = await orchestrator.getLastEmail(existing.email, { since });
+        const message = await orchestrator.getLastEmail(existing.email, { after: cursor });
         expect(message.subject).toBe("Você já tem uma conta no Pauta");
     });
 
@@ -83,7 +83,7 @@ describe("POST /api/v1/users (cadastro)", () => {
         await call("/api/v1/users", { method: "POST", body: squatter });
 
         const owner = newSignup({ email: squatter.email, username: orchestrator.uniqueUsername("dono"), password: "senha-do-dono-123" });
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(owner.email);
         const response = await call("/api/v1/users", { method: "POST", body: owner });
         expect(response.status).toBe(201);
 
@@ -91,7 +91,7 @@ describe("POST /api/v1/users (cadastro)", () => {
         expect(rows).toEqual([{ username: owner.username }]);
 
         const token = orchestrator.extractTokenFromLink(
-            orchestrator.extractLink((await orchestrator.getLastEmail(owner.email, { since })).text, "/confirmar-email/"),
+            orchestrator.extractLink((await orchestrator.getLastEmail(owner.email, { after: cursor })).text, "/confirmar-email/"),
         );
         expect((await call(`/api/v1/email-verifications/${token}`, { method: "PATCH" })).status).toBe(200);
 

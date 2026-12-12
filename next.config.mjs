@@ -1,3 +1,18 @@
+// Headers de segurança em todas as respostas.
+// - frame-ancestors 'none' / X-Frame-Options: o app não pode ser embutido em iframe (clickjacking).
+// - Referrer-Policy: links de confirmação e de redefinir senha têm o token no caminho; para outros sites vai só a
+//   origem, nunca o caminho.
+// - HSTS só em produção (em http://localhost atrapalharia).
+// Sem CSP completa por enquanto: o script de tema inline (app/layout.js) e os estilos do Primer exigiriam nonce.
+const securityHeaders = [
+    { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+    { key: "X-Frame-Options", value: "DENY" },
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+    ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
+];
+
 /** @type {import("next").NextConfig} */
 const nextConfig = {
     // Pasta de build configurável: os testes rodam um `next dev` por slot (TEST_SLOT) com distDir próprio
@@ -8,6 +23,10 @@ const nextConfig = {
     // em tempo de execução (import dinâmico por caminho), o @node-rs/argon2 é um binário nativo, e o pg e o
     // nodemailer usam módulos do Node que não ganham nada sendo empacotados.
     serverExternalPackages: ["pg", "node-pg-migrate", "@node-rs/argon2", "nodemailer"],
+    poweredByHeader: false,
+    async headers() {
+        return [{ source: "/:path*", headers: securityHeaders }];
+    },
 };
 
 export default nextConfig;

@@ -1,6 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import { call, login, mailSince } from "./helpers.js";
+import { call, login } from "./helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -21,7 +21,7 @@ describe("PATCH /api/v1/user/password (trocar senha logado)", () => {
         });
         expect(wrong.status).toBe(400);
 
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(created.email);
         const response = await call("/api/v1/user/password", {
             method: "PATCH",
             cookie: current.cookie,
@@ -33,7 +33,7 @@ describe("PATCH /api/v1/user/password (trocar senha logado)", () => {
         expect((await call("/api/v1/user", { cookie: other.cookie })).status).toBe(401);
         expect((await login(created.email, created.password)).status).toBe(401);
         expect((await login(created.email, "nova-senha-forte-1")).status).toBe(201);
-        expect((await orchestrator.getLastEmail(created.email, { since })).subject).toBe("Sua senha do Pauta foi alterada");
+        expect((await orchestrator.getLastEmail(created.email, { after: cursor })).subject).toBe("Sua senha do Pauta foi alterada");
     });
 
     test("nova senha inválida responde 400", async () => {
@@ -66,9 +66,9 @@ describe("PATCH /api/v1/user/password (trocar senha logado)", () => {
 
 describe("recuperação de senha", () => {
     async function requestReset(emailAddress) {
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(emailAddress);
         const response = await call("/api/v1/password-resets", { method: "POST", body: { email: emailAddress } });
-        return { response, since };
+        return { response, cursor };
     }
 
     test("resposta igual exista ou não a conta", async () => {
@@ -79,7 +79,7 @@ describe("recuperação de senha", () => {
         expect(existing.response.status).toBe(200);
         expect(unknown.response.status).toBe(200);
         expect(existing.response.body).toEqual(unknown.response.body);
-        expect((await orchestrator.getLastEmail(created.email, { since: existing.since })).subject).toBe("Crie uma nova senha no Pauta");
+        expect((await orchestrator.getLastEmail(created.email, { after: existing.cursor })).subject).toBe("Crie uma nova senha no Pauta");
     });
 
     test("o link troca a senha uma vez, encerra todas as sessões e invalida links anteriores", async () => {
@@ -88,13 +88,13 @@ describe("recuperação de senha", () => {
 
         const first = await requestReset(created.email);
         const oldToken = orchestrator.extractTokenFromLink(
-            orchestrator.extractLink((await orchestrator.getLastEmail(created.email, { since: first.since })).text, "/redefinir-senha/"),
+            orchestrator.extractLink((await orchestrator.getLastEmail(created.email, { after: first.cursor })).text, "/redefinir-senha/"),
         );
         const second = await requestReset(created.email);
         // Espera o segundo e-mail chegar: "o último e-mail" pode ainda ser o primeiro por alguns instantes.
         let token = oldToken;
         for (let attempt = 0; attempt < 40 && token === oldToken; attempt++) {
-            const message = await orchestrator.getLastEmail(created.email, { since: second.since });
+            const message = await orchestrator.getLastEmail(created.email, { after: second.cursor });
             token = orchestrator.extractTokenFromLink(orchestrator.extractLink(message.text, "/redefinir-senha/"));
             if (token === oldToken) await new Promise((resolve) => setTimeout(resolve, 250));
         }
@@ -115,9 +115,9 @@ describe("recuperação de senha", () => {
 
     test("link expirado responde 404", async () => {
         const created = await orchestrator.createUser();
-        const { since } = await requestReset(created.email);
+        const { cursor } = await requestReset(created.email);
         const token = orchestrator.extractTokenFromLink(
-            orchestrator.extractLink((await orchestrator.getLastEmail(created.email, { since })).text, "/redefinir-senha/"),
+            orchestrator.extractLink((await orchestrator.getLastEmail(created.email, { after: cursor })).text, "/redefinir-senha/"),
         );
         await database.query({ text: "UPDATE auth_tokens SET expires_at = now() - interval '1 second' WHERE user_id = $1;", values: [created.id] });
 
@@ -126,9 +126,9 @@ describe("recuperação de senha", () => {
 
     test("recuperar a senha confirma o e-mail de uma conta pendente", async () => {
         const pending = await orchestrator.createUser({ emailVerified: false });
-        const { since } = await requestReset(pending.email);
+        const { cursor } = await requestReset(pending.email);
         const token = orchestrator.extractTokenFromLink(
-            orchestrator.extractLink((await orchestrator.getLastEmail(pending.email, { since })).text, "/redefinir-senha/"),
+            orchestrator.extractLink((await orchestrator.getLastEmail(pending.email, { after: cursor })).text, "/redefinir-senha/"),
         );
         await call(`/api/v1/password-resets/${token}`, { method: "PATCH", body: { password: "senha-recuperada-1" } });
 

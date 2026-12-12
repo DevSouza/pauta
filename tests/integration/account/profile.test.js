@@ -1,6 +1,6 @@
 import database from "infra/database.js";
 import orchestrator from "tests/orchestrator.js";
-import { call, login, mailSince } from "./helpers.js";
+import { call, login } from "./helpers.js";
 
 beforeAll(async () => {
     await orchestrator.waitForAllServices();
@@ -58,17 +58,17 @@ describe("troca de e-mail", () => {
     test("só troca depois de confirmar o novo endereço; o antigo recebe aviso", async () => {
         const { user, cookie } = await orchestrator.createAuthenticatedUser();
         const newEmail = orchestrator.uniqueEmail("novo");
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(user.email, newEmail);
 
         const response = await call("/api/v1/user", { method: "PATCH", cookie, body: { email: newEmail.toUpperCase(), password: user.password } });
         expect(response.status).toBe(200);
         expect(response.body.email).toBe(user.email);
         expect(response.body.pending_email).toBe(newEmail);
 
-        const notice = await orchestrator.getLastEmail(user.email, { since });
+        const notice = await orchestrator.getLastEmail(user.email, { after: cursor });
         expect(notice.subject).toBe("Pedido de troca de e-mail no Pauta");
 
-        const confirmation = await orchestrator.getLastEmail(newEmail, { since });
+        const confirmation = await orchestrator.getLastEmail(newEmail, { after: cursor });
         const token = orchestrator.extractTokenFromLink(orchestrator.extractLink(confirmation.text, "/confirmar-email/"));
 
         const confirmed = await call(`/api/v1/email-verifications/${token}`, { method: "PATCH" });
@@ -89,10 +89,10 @@ describe("troca de e-mail", () => {
         expect(taken.status).toBe(400);
 
         const wanted = orchestrator.uniqueEmail("disputado");
-        const since = await mailSince();
+        const cursor = await orchestrator.mailCursor(wanted);
         await call("/api/v1/user", { method: "PATCH", cookie, body: { email: wanted, password: user.password } });
         const token = orchestrator.extractTokenFromLink(
-            orchestrator.extractLink((await orchestrator.getLastEmail(wanted, { since })).text, "/confirmar-email/"),
+            orchestrator.extractLink((await orchestrator.getLastEmail(wanted, { after: cursor })).text, "/confirmar-email/"),
         );
 
         await orchestrator.createUser({ email: wanted });

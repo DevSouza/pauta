@@ -174,18 +174,43 @@ async function addMember(groupId, userId, role = authorization.ROLES.READER, { s
 
 // ---------- E-mail (Mailpit) ----------
 
-// Último e-mail enviado para `to`, esperando ele chegar (até ~10s). Devolve `{ id, subject, text, html, to }`.
-// Busca por destinatário: nunca apaga mensagens (o Mailpit é compartilhado entre os slots).
-async function getLastEmail(to, { since } = {}) {
+// Mensagens do Mailpit para `to`, da mais nova para a mais antiga. Busca por destinatário: nunca apaga mensagens
+// (o Mailpit é compartilhado entre os slots).
+async function searchEmails(to, { limit = 50 } = {}) {
+    const query = encodeURIComponent(`to:"${String(to).toLowerCase()}"`);
+    const response = await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}&limit=${limit}`);
+    if (!response.ok) throw new Error(`Mailpit respondeu ${response.status}`);
+    const { messages = [] } = await response.json();
+    return messages;
+}
+
+// Marca "o que já existe" na caixa de um ou mais destinatários, ANTES da ação que envia o e-mail:
+//
+//   const cursor = await orchestrator.mailCursor(email);
+//   await call("/api/v1/password-resets", { method: "POST", body: { email } });
+//   const message = await orchestrator.getLastEmail(email, { after: cursor });
+//
+// O cursor é o conjunto de IDs das mensagens já existentes. Comparar IDs (e não datas) evita dois problemas reais:
+// e-mails para o mesmo endereço no mesmo instante (empate na ordenação) e relógio do Docker defasado do host.
+async function mailCursor(...addresses) {
+    const ids = new Set();
+    for (const address of addresses.flat()) {
+        for (const message of await searchEmails(address)) ids.add(message.ID);
+    }
+    return { ids };
+}
+
+// Último e-mail para `to`, esperando ele chegar (até ~20 s, a suíte completa deixa o servidor lento).
+// Com `{ after: cursor }`, só vale uma mensagem que não existia quando o cursor foi criado.
+// Devolve `{ id, subject, text, html, to, createdAt }`.
+async function getLastEmail(to, { after } = {}) {
     return retry(
         async () => {
-            const query = encodeURIComponent(`to:"${to}"`);
-            const searchResponse = await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}&limit=1`);
-            const { messages = [] } = await searchResponse.json();
-            const latest = messages[0];
+            const messages = await searchEmails(to);
+            const candidates = after ? messages.filter((message) => !after.ids.has(message.ID)) : messages;
+            const latest = candidates[0];
 
-            if (!latest) throw new Error(`Nenhum e-mail para ${to}`);
-            if (since && new Date(latest.Created) < since) throw new Error(`Nenhum e-mail novo para ${to}`);
+            if (!latest) throw new Error(after ? `Nenhum e-mail novo para ${to}` : `Nenhum e-mail para ${to}`);
 
             const messageResponse = await fetch(`${MAILPIT_URL}/api/v1/message/${latest.ID}`);
             const message = await messageResponse.json();
@@ -198,7 +223,7 @@ async function getLastEmail(to, { since } = {}) {
                 createdAt: new Date(latest.Created),
             };
         },
-        { retries: 40, minTimeout: 250, maxTimeout: 250 },
+        { retries: 80, minTimeout: 250, maxTimeout: 250 },
     );
 }
 
@@ -230,6 +255,7 @@ const orchestrator = {
     createAuthenticatedUser,
     createGroup,
     addMember,
+    mailCursor,
     getLastEmail,
     extractLink,
     extractTokenFromLink,
