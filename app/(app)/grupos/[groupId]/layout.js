@@ -7,7 +7,6 @@ import { ArchiveIcon, CommentDiscussionIcon, GearIcon, PeopleIcon } from "@prime
 import EmptyState from "components/ui/EmptyState";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
-import RoleLabel from "components/ui/RoleLabel";
 import { useGroup } from "hooks/groups/useGroups";
 import useDocumentTitle from "hooks/useDocumentTitle";
 
@@ -70,7 +69,6 @@ export default function GroupLayout({ children }) {
                     </Link>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <h1 className="min-w-0 text-2xl leading-tight break-words sm:text-3xl">{group.name}</h1>
-                        <RoleLabel role={group.role} />
                         {group.archived_at && (
                             <Label variant="attention">
                                 <ArchiveIcon size={12} className="mr-1" />
