@@ -97,7 +97,8 @@ function GroupDiscussions() {
             )}
 
             {data && data.discussions.length > 0 && (
-                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+                // isolate: o z-index dos avatares (dica de atribuídos) não passa por cima dos menus dos filtros.
+                <ul className="isolate divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
                     {data.discussions.map((discussion) => (
                         <DiscussionListItem key={discussion.id} groupId={groupId} discussion={discussion} />
                     ))}
