@@ -2,6 +2,7 @@ import database from "infra/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
+import postRevision from "models/postRevision.js";
 import user from "models/user.js";
 
 // Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e pessoas atribuídas (post_assignees).
@@ -118,6 +119,7 @@ const DISCUSSION_SELECT = `
             WHERE pa.post_id = d.id
         ), '[]'::json) AS assignees_json,
         ARRAY(SELECT pa.user_id FROM post_assignees pa WHERE pa.post_id = d.id) AS assignee_ids,
+        ${postRevision.STATS_SQL("d")},
         (SELECT count(*)::int FROM posts c WHERE c.root_id = d.id AND c.deleted_at IS NULL) AS comments_count
     FROM posts d
     JOIN users author ON author.id = d.author_id
@@ -144,6 +146,9 @@ function toDetailJSON(row, { group, membership, viewerId, events = [] }) {
     return {
         ...toSummaryJSON(row),
         content_md: row.content_md,
+        // Editada = tem mais de uma versão (post_revisions). updated_at não serve: muda também com comentários,
+        // status e atribuições.
+        ...postRevision.editInfo(row),
         closed_by: pickUser(row, "closer_user"),
         events,
         group: { id: group.id, name: group.name, archived: Boolean(group.archived_at) },
@@ -442,6 +447,7 @@ async function create(viewerId, groupId, input = {}) {
             values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content],
         });
         const discussionId = inserted.rows[0].id;
+        await postRevision.record(client, { postId: discussionId, editorId: viewerId, title, contentMd: content });
 
         if (assigneeIds.length > 0) {
             await client.query({
@@ -472,14 +478,19 @@ async function update(viewerId, discussionId, input = {}) {
         throw new ValidationError({ message: "Nada para alterar.", action: "Envie `title` e/ou `content_md`." });
     }
 
-    await database.query({
-        text: `
-            UPDATE posts
-            SET title = COALESCE($2, title), content_md = COALESCE($3, content_md), updated_at = now()
-            WHERE id = $1;
-        `,
-        values: [row.id, hasTitle ? validateTitle(input.title) : null, hasContent ? validateContent(input.content_md) : null],
-    });
+    const title = hasTitle ? validateTitle(input.title) : row.title;
+    const content = hasContent ? validateContent(input.content_md) : row.content_md;
+
+    // Salvar sem mudar nada não cria versão nem marca como editada.
+    if (title !== row.title || content !== row.content_md) {
+        await database.transaction(async (client) => {
+            await client.query({
+                text: "UPDATE posts SET title = $2, content_md = $3, updated_at = now() WHERE id = $1 AND parent_id IS NULL;",
+                values: [row.id, title, content],
+            });
+            await postRevision.record(client, { postId: row.id, editorId: viewerId, title, contentMd: content });
+        });
+    }
 
     return findOneForViewer(viewerId, row.id);
 }

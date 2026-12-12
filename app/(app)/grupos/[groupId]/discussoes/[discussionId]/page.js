@@ -4,13 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Button, RelativeTime } from "@primer/react";
-import { CheckCircleIcon, IssueReopenedIcon } from "@primer/octicons-react";
+import { IssueReopenedIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import EmptyState from "components/ui/EmptyState";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
-import RoleLabel from "components/ui/RoleLabel";
 import StatusLabel from "components/ui/StatusLabel";
 import MarkdownView from "components/markdown/MarkdownView";
 import { AssigneeList, AssigneeMenu } from "components/discussions/AssigneeMenu";
@@ -43,7 +42,7 @@ export default function DiscussionPage() {
         await Promise.all([mutateDiscussion(), mutateComments()]);
     }
 
-    // Fechar ou reabrir: usado pelo botão da lateral e pelo botão ao lado de "Comentar".
+    // Fechar ou reabrir: botões ao lado de "Comentar" (fechar) e no lugar do campo de comentário (reabrir).
     function changeStatus(status) {
         return run("status", () => api(`/api/v1/discussions/${discussionId}/status`, { method: "PATCH", body: { status } }));
     }
@@ -138,8 +137,11 @@ export default function DiscussionPage() {
                         aria-label={`Discussão aberta por ${discussion.author?.name ?? "alguém"}`}
                     >
                         <PostHeader
+                            postId={discussion.id}
                             author={discussion.author}
                             createdAt={discussion.created_at}
+                            edited={discussion.edited}
+                            editedAt={discussion.edited_at}
                             actionsLabel="Ações da discussão"
                             actions={[
                                 permissions.can_edit && { label: "Editar", onSelect: () => setEditing(true) },
@@ -170,30 +172,6 @@ export default function DiscussionPage() {
                                     }
                                 />
                             )}
-                        </div>
-
-                        {permissions.can_change_status && (
-                            <div className="flex flex-col gap-2">
-                                <span className="eyebrow">Status</span>
-                                <Button
-                                    block
-                                    leadingVisual={isClosed ? IssueReopenedIcon : CheckCircleIcon}
-                                    loading={busy === "status"}
-                                    onClick={() => changeStatus(isClosed ? "open" : "closed")}
-                                >
-                                    {isClosed ? "Reabrir discussão" : "Fechar discussão"}
-                                </Button>
-                                {!isClosed && (
-                                    <span className="text-[13px] text-muted">
-                                        Fechada, a discussão vira somente leitura e fica como registro da decisão.
-                                    </span>
-                                )}
-                            </div>
-                        )}
-
-                        <div className="flex flex-col gap-2">
-                            <span className="eyebrow">Seu papel</span>
-                            <RoleLabel role={discussion.viewer_role} />
                         </div>
                     </aside>
                 </div>

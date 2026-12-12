@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js"
 import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import discussion from "models/discussion.js";
+import postRevision from "models/postRevision.js";
 
 // Comentários de uma discussão (Markdown, mesmo suporte da discussão: Mermaid incluso).
 //
@@ -63,6 +64,7 @@ function computePermissions(commentRow, context) {
 
 const COMMENT_SELECT = `
     SELECT c.id, c.root_id, c.parent_id, c.author_id, c.content_md, c.created_at, c.updated_at, c.deleted_at,
+           ${postRevision.STATS_SQL("c")},
            ${discussion.USER_COLUMNS("author", "author_user")}
     FROM posts c
     JOIN users author ON author.id = c.author_id
@@ -86,6 +88,8 @@ function toJSON(row, context) {
             content_md: null,
             updated_at: null,
             edited: false,
+            edited_at: null,
+            revisions_count: 0,
             permissions: { can_edit: false, can_delete: false, can_reply: false },
         };
     }
@@ -96,8 +100,8 @@ function toJSON(row, context) {
         author: discussion.pickUser(row, "author_user"),
         content_md: row.content_md,
         updated_at: row.updated_at,
-        // created_at e updated_at nascem iguais (mesmo now() do INSERT); só a edição muda updated_at.
-        edited: new Date(row.updated_at).getTime() !== new Date(row.created_at).getTime(),
+        // Editado = tem mais de uma versão (post_revisions); o histórico sai em GET /posts/[id]/revisions.
+        ...postRevision.editInfo(row),
         permissions: computePermissions(row, context),
     };
 }
@@ -183,6 +187,7 @@ async function create(viewerId, discussionId, input = {}) {
             `,
             values: [discussionRow.group_id, parentId, discussionRow.id, viewerId, content],
         });
+        await postRevision.record(client, { postId: inserted.rows[0].id, editorId: viewerId, contentMd: content });
         // Comentário novo conta como atividade: a discussão sobe na lista ordenada por atualização.
         await client.query({ text: "UPDATE posts SET updated_at = now() WHERE id = $1;", values: [discussionRow.id] });
         return inserted.rows[0].id;
@@ -232,10 +237,18 @@ async function update(viewerId, commentId, input = {}) {
         throw new ForbiddenError({ message: "Você não pode editar este comentário.", action: "Só o autor do comentário pode editá-lo." });
     }
 
-    await database.query({
-        text: "UPDATE posts SET content_md = $2, updated_at = now() WHERE id = $1 AND parent_id IS NOT NULL;",
-        values: [commentRow.id, validateContent(input.content_md)],
-    });
+    const content = validateContent(input.content_md);
+
+    // Salvar sem mudar o texto não cria versão nem marca como editado.
+    if (content !== commentRow.content_md) {
+        await database.transaction(async (client) => {
+            await client.query({
+                text: "UPDATE posts SET content_md = $2, updated_at = now() WHERE id = $1 AND parent_id IS NOT NULL;",
+                values: [commentRow.id, content],
+            });
+            await postRevision.record(client, { postId: commentRow.id, editorId: viewerId, contentMd: content });
+        });
+    }
 
     return findOneForViewer(viewerId, commentRow.id);
 }

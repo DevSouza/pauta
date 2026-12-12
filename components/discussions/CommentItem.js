@@ -55,8 +55,9 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                 <PostHeader
                     author={comment.author}
                     createdAt={comment.created_at}
+                    postId={comment.id}
                     edited={comment.edited}
-                    updatedAt={comment.updated_at}
+                    editedAt={comment.edited_at}
                     extra={
                         replyingToName && (
                             <span className="inline-flex items-center gap-1">
