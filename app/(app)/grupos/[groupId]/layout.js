@@ -46,15 +46,15 @@ export default function GroupLayout({ children }) {
 
     const base = `/grupos/${group.id}`;
 
-    // Dentro de uma discussão a página ocupa tudo: ela tem o próprio título, o link de volta e o aviso de arquivado.
-    if (pathname.startsWith(`${base}/discussoes/`) && pathname !== `${base}/discussoes/nova`) return children;
+    // Na discussão e na nova discussão a página ocupa tudo: elas têm o próprio título e o link de volta.
+    if (pathname.startsWith(`${base}/discussoes/`)) return children;
     const tabs = [
         {
             href: base,
             label: "Discussões",
             icon: CommentDiscussionIcon,
             counter: group.open_discussions_count,
-            active: pathname === base || pathname.startsWith(`${base}/discussoes`),
+            active: pathname === base,
         },
         { href: `${base}/membros`, label: "Membros", icon: PeopleIcon, counter: group.members_count, active: pathname.startsWith(`${base}/membros`) },
     ];
