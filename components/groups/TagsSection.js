@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Select, TextInput } from "@primer/react";
+import { Button, TextInput } from "@primer/react";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import FormError from "components/ui/FormError";
+import ColorPicker from "components/tags/ColorPicker";
 import TagLabel from "components/tags/TagLabel";
 import { useTags } from "hooks/groups/useReferences";
 import { api } from "lib/api";
-import { TAG_COLORS } from "lib/tagColors";
 
 // Cadastro das tags do grupo (Configurações, só Administradores).
 export default function TagsSection({ group }) {
@@ -114,13 +114,6 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                 />
-                <Select aria-label="Cor da tag" value={color} onChange={(event) => setColor(event.target.value)}>
-                    {Object.entries(TAG_COLORS).map(([key, label]) => (
-                        <Select.Option key={key} value={key}>
-                            {label}
-                        </Select.Option>
-                    ))}
-                </Select>
                 <TagLabel tag={{ name: name.trim() || "prévia", color }} />
                 <span className="flex gap-2">
                     <Button type="submit" variant={initial ? "primary" : "default"} loading={saving} disabled={!name.trim()}>
@@ -129,6 +122,7 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
                     {onCancel && <Button onClick={onCancel}>Cancelar</Button>}
                 </span>
             </div>
+            <ColorPicker value={color} onChange={setColor} />
             <FormError error={error} />
         </form>
     );

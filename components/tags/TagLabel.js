@@ -10,10 +10,22 @@ const STYLES = {
     pink: "bg-pink-500/12 text-pink-700 ring-pink-500/30 dark:text-pink-300",
 };
 
+// Cor escolhida à mão: fundo e borda são a cor diluída; o texto mistura a cor com a do tema, para continuar legível
+// no claro e no escuro mesmo com cores muito claras ou muito escuras.
+function customStyle(color) {
+    return {
+        backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`,
+        color: `color-mix(in srgb, ${color} 55%, var(--fg))`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+    };
+}
+
 export default function TagLabel({ tag }) {
+    const custom = tag.color?.startsWith("#");
     return (
         <span
-            className={`inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STYLES[tag.color] ?? STYLES.gray}`}
+            style={custom ? customStyle(tag.color) : undefined}
+            className={`inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-xs font-medium ${custom ? "" : `ring-1 ring-inset ${STYLES[tag.color] ?? STYLES.gray}`}`}
         >
             {tag.name}
         </span>

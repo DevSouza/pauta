@@ -1,7 +1,7 @@
 import database from "infra/database.js";
 import { NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
-import { TAG_COLORS } from "lib/tagColors.js";
+import { CUSTOM_COLOR_REGEX, TAG_COLORS } from "lib/tagColors.js";
 import authorization, { ROLES } from "models/authorization.js";
 
 // Tags do grupo. Listar: qualquer membro. Cadastrar, editar e excluir: Administrador (grupo não arquivado).
@@ -24,8 +24,10 @@ function validateName(name) {
 }
 
 function validateColor(color) {
+    if (typeof color === "string" && CUSTOM_COLOR_REGEX.test(color)) return color.toLowerCase();
     if (!Object.hasOwn(TAG_COLORS, color)) {
-        throw new ValidationError({ message: "Cor inválida.", action: `Use uma destas: ${Object.keys(TAG_COLORS).join(", ")}.` });
+        const names = Object.keys(TAG_COLORS).join(", ");
+        throw new ValidationError({ message: "Cor inválida.", action: `Use uma destas: ${names}; ou um valor como #1a2b3c.` });
     }
     return color;
 }

@@ -24,6 +24,8 @@ describe("tags do grupo", () => {
         expect(created.body).toMatchObject({ name: "Financeiro", color: "blue" });
         expect((await createTag(group.id, admin.cookie, "financeiro")).status).toBe(400);
         expect((await createTag(group.id, admin.cookie, "outra", "preto")).status).toBe(400);
+        expect((await createTag(group.id, admin.cookie, "outra", "#12345g")).status).toBe(400);
+        expect((await createTag(group.id, admin.cookie, "outra", "red; x:1")).status).toBe(400);
         expect((await createTag(group.id, admin.cookie, "   ")).status).toBe(400);
 
         const listed = await call(`/api/v1/groups/${group.id}/tags`, { cookie: reader.cookie });
@@ -59,6 +61,18 @@ describe("tags do grupo", () => {
 
         await call(`/api/v1/groups/${group.id}/tags/${tag.id}`, { method: "DELETE", cookie: admin.cookie });
         expect((await call(`/api/v1/discussions/${created.id}`, { cookie: writer.cookie })).body.tags).toEqual([]);
+    });
+});
+
+describe("cor da tag", () => {
+    test("aceita uma cor escolhida à mão e permite trocar", async () => {
+        const { group, admin } = await createScenario();
+        const created = await createTag(group.id, admin.cookie, "marca", "#1A2B3C");
+        expect(created.status).toBe(201);
+        expect(created.body.color).toBe("#1a2b3c");
+
+        const path = `/api/v1/groups/${group.id}/tags/${created.body.id}`;
+        expect((await call(path, { method: "PATCH", cookie: admin.cookie, body: { color: "green" } })).body.color).toBe("green");
     });
 });
 
