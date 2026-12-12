@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ActionList, ActionMenu, SegmentedControl, TextInput } from "@primer/react";
-import { PersonIcon, SearchIcon } from "@primer/octicons-react";
+import { PersonIcon, SearchIcon, TagIcon } from "@primer/octicons-react";
+import TagLabel from "components/tags/TagLabel";
+import { useTags } from "hooks/groups/useReferences";
 
-// Filtros da lista de discussões. Componente controlado: `value` = { status, assignee, author, q } (strings, como
+// Filtros da lista de discussões. Componente controlado: `value` = { status, assignee, author, tag, q } (strings, como
 // na URL) e `onChange(novosFiltros)`.
 
 const STATUS_OPTIONS = [
@@ -28,7 +30,8 @@ function labelOf(options, value) {
     return (options.find((option) => option.value === (value ?? "")) ?? options[0]).label;
 }
 
-export default function DiscussionFilters({ value, onChange }) {
+export default function DiscussionFilters({ groupId, value, onChange }) {
+    const { data: tags } = useTags(groupId);
     const [search, setSearch] = useState(value.q ?? "");
 
     // Busca com atraso curto: não dispara uma requisição a cada tecla.
@@ -68,7 +71,7 @@ export default function DiscussionFilters({ value, onChange }) {
                     className="w-full sm:w-72"
                     type="search"
                 />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <FilterMenu
                         icon={PersonIcon}
                         label={labelOf(ASSIGNEE_OPTIONS, value.assignee)}
@@ -84,9 +87,42 @@ export default function DiscussionFilters({ value, onChange }) {
                         onSelect={(author) => onChange({ ...value, author })}
                         ariaLabel="Filtrar por autor"
                     />
+                    {(tags?.length > 0 || value.tag) && (
+                        <TagFilter tags={tags ?? []} selected={value.tag ?? ""} onSelect={(tag) => onChange({ ...value, tag })} />
+                    )}
                 </div>
             </div>
         </div>
+    );
+}
+
+function TagFilter({ tags, selected, onSelect }) {
+    const current = tags.find((tag) => tag.id === selected);
+    // Link antigo para uma tag que já foi excluída: avisa, em vez de parecer que não há filtro.
+    const label = current?.name ?? (selected ? "Tag excluída" : "Qualquer tag");
+    const options = [{ id: "" }, ...tags];
+
+    return (
+        <ActionMenu>
+            <ActionMenu.Button size="small" leadingVisual={TagIcon} aria-label={`Filtrar por tag: ${label}`}>
+                {label}
+            </ActionMenu.Button>
+            <ActionMenu.Overlay width="medium">
+                <ActionList selectionVariant="single" role="menu" aria-label="Filtrar por tag">
+                    {options.map((tag) => (
+                        <ActionList.Item
+                            key={tag.id}
+                            role="menuitemradio"
+                            selected={tag.id === selected}
+                            aria-checked={tag.id === selected}
+                            onSelect={() => onSelect(tag.id)}
+                        >
+                            {tag.id ? <TagLabel tag={tag} /> : "Qualquer tag"}
+                        </ActionList.Item>
+                    ))}
+                </ActionList>
+            </ActionMenu.Overlay>
+        </ActionMenu>
     );
 }
 

@@ -62,6 +62,22 @@ describe("tags do grupo", () => {
     });
 });
 
+describe("filtro por tag", () => {
+    test("traz só as discussões marcadas; combina com o status; id inválido é 400", async () => {
+        const { group, admin, writer } = await createScenario();
+        const tag = (await createTag(group.id, admin.cookie, "produto")).body;
+        const tagged = await createDiscussion(group.id, writer.cookie, { title: "Com tag", tag_ids: [tag.id] });
+        await createDiscussion(group.id, writer.cookie, { title: "Sem tag" });
+        const list = (query) => call(`/api/v1/groups/${group.id}/discussions${query}`, { cookie: writer.cookie });
+
+        const filtered = await list(`?tag=${tag.id}&per_page=1`);
+        expect(filtered.body.discussions.map((item) => item.id)).toEqual([tagged.id]);
+        expect(filtered.body.pagination.total).toBe(1);
+        expect((await list(`?tag=${tag.id}&status=closed`)).body.discussions).toEqual([]);
+        expect((await list("?tag=abc")).status).toBe(400);
+    });
+});
+
 describe("datas de início e término", () => {
     test("opcionais na criação, editáveis depois, sem término antes do início", async () => {
         const { group, writer, commenter } = await createScenario();

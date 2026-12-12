@@ -13,7 +13,7 @@ import DiscussionListItem from "components/discussions/DiscussionListItem";
 import { useDiscussionList } from "hooks/discussions/useDiscussions";
 
 // Discussões do grupo (aba "Discussões" do cabeçalho do grupo, desenhado por grupos/[groupId]/layout.js).
-// Os filtros ficam na URL (?status=&assignee=&author=&q=&page=), então dá para compartilhar o link de uma busca.
+// Os filtros ficam na URL (?status=&assignee=&author=&tag=&q=&page=), então dá para compartilhar o link de uma busca.
 export default function GroupDiscussionsPage() {
     return (
         <Suspense fallback={<LoadingState label="Carregando discussões…" />}>
@@ -33,6 +33,7 @@ function GroupDiscussions() {
             status: searchParams.get("status") || "open",
             assignee: searchParams.get("assignee") || "",
             author: searchParams.get("author") || "",
+            tag: searchParams.get("tag") || "",
             q: searchParams.get("q") || "",
             page: Number(searchParams.get("page")) || 1,
         }),
@@ -46,7 +47,7 @@ function GroupDiscussions() {
             const params = new URLSearchParams();
             const merged = { ...filters, ...next };
             // Mudar um filtro (qualquer coisa além da página) volta para a primeira página.
-            const filterChanged = ["status", "assignee", "author", "q"].some((key) => (merged[key] ?? "") !== (filters[key] ?? ""));
+            const filterChanged = ["status", "assignee", "author", "tag", "q"].some((key) => (merged[key] ?? "") !== (filters[key] ?? ""));
             if (filterChanged) merged.page = 1;
             for (const [key, value] of Object.entries(merged)) {
                 if (key === "status" && value === "open") continue;
@@ -61,7 +62,7 @@ function GroupDiscussions() {
 
     const canCreate = data?.permissions?.can_create;
     const newHref = `/grupos/${groupId}/discussoes/nova`;
-    const hasFilters = Boolean(filters.q || filters.assignee || filters.author || filters.status !== "open");
+    const hasFilters = Boolean(filters.q || filters.assignee || filters.author || filters.tag || filters.status !== "open");
     const pagination = data?.pagination;
 
     return (
@@ -75,7 +76,7 @@ function GroupDiscussions() {
                 )}
             </div>
 
-            <DiscussionFilters value={filters} onChange={updateFilters} />
+            <DiscussionFilters groupId={groupId} value={filters} onChange={updateFilters} />
 
             <FormError error={error} />
             {isLoading && !data && <LoadingState label="Carregando discussões…" />}

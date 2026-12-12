@@ -320,6 +320,7 @@ function escapeLike(text) {
 //   status: "open" | "closed" | "all" (padrão "all")
 //   assignee: uuid | "me" (discussões atribuídas a essa pessoa, entre outras) | "none" (sem ninguém atribuído)
 //   author: uuid | "me"
+//   tag: uuid da tag
 //   q: busca por texto (título e conteúdo, em português; "#12" ou "12" também casa com o número)
 //   page (1+), per_page (1..100, padrão 20)
 async function listByGroup(viewerId, groupId, filters = {}) {
@@ -344,6 +345,11 @@ async function listByGroup(viewerId, groupId, filters = {}) {
 
     const authorId = parseUserFilter(filters.author, viewerId, "autor");
     if (authorId) conditions.push(`d.author_id = ${param(authorId)}`);
+
+    if (filters.tag) {
+        if (!isUuid(filters.tag)) throw new ValidationError({ message: "Filtro de tag inválido.", action: "Use o id de uma tag do grupo." });
+        conditions.push(`EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id = d.id AND pt.tag_id = ${param(filters.tag)})`);
+    }
 
     let rankSelect = "0";
     const q = typeof filters.q === "string" ? filters.q.trim().slice(0, 200) : "";
