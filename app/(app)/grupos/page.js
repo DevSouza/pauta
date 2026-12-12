@@ -7,7 +7,6 @@ import EmptyState from "components/ui/EmptyState";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
 import PageHeader from "components/ui/PageHeader";
-import RoleLabel from "components/ui/RoleLabel";
 import { useGroups, useMyInvitations } from "hooks/groups/useGroups";
 
 // Tela inicial depois do login: os grupos do usuário.
@@ -74,7 +73,6 @@ function GroupCard({ group }) {
         >
             <div className="flex items-start justify-between gap-3">
                 <h2 className="min-w-0 text-lg leading-snug break-words">{group.name}</h2>
-                <RoleLabel role={group.role} className="shrink-0" />
             </div>
             {group.description ? (
                 <p className="line-clamp-2 text-sm text-muted">{group.description}</p>
