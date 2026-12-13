@@ -1,4 +1,5 @@
 import database from "infra/database.js";
+import oauth from "models/oauth.js";
 import rateLimit from "models/rateLimit.js";
 import session from "models/session.js";
 
@@ -52,7 +53,8 @@ async function anonymizeDeactivatedAccounts() {
             text: "DELETE FROM post_assignees WHERE user_id = ANY($1::uuid[]);",
             values: [userIds],
         });
-        // Nada que permita voltar a usar a conta: sessões e links de e-mail.
+        // Nada que permita voltar a usar a conta: sessões, links de e-mail e aplicativos conectados.
+        await oauth.revokeAllByUserIds(userIds, { executor: client });
         await client.query({ text: "DELETE FROM sessions WHERE user_id = ANY($1::uuid[]);", values: [userIds] });
         await client.query({ text: "DELETE FROM auth_tokens WHERE user_id = ANY($1::uuid[]);", values: [userIds] });
 
@@ -98,6 +100,7 @@ async function runDaily() {
         expired_invitations: expireInvitations,
         deleted_sessions: () => session.deleteExpired(),
         deleted_auth_tokens: deleteStaleAuthTokens,
+        deleted_oauth_tokens: () => oauth.deleteExpired(),
         deleted_rate_limit_windows: () => rateLimit.deleteExpired(),
     };
 

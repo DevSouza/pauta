@@ -24,5 +24,5 @@ export function proxy(request) {
 
 export const config = {
     // "/convites/:path*" casa tanto "/convites" quanto "/convites/abc" (o segundo é liberado acima).
-    matcher: ["/grupos/:path*", "/conta/:path*", "/lixeira/:path*", "/convites/:path*", "/notificacoes/:path*"],
+    matcher: ["/grupos/:path*", "/conta/:path*", "/lixeira/:path*", "/convites/:path*", "/notificacoes/:path*", "/autorizar/:path*"],
 };

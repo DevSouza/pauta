@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
     { href: "/conta", label: "Perfil" },
     { href: "/conta/seguranca", label: "Segurança" },
+    { href: "/conta/conexoes", label: "Conexões" },
     { href: "/conta/excluir", label: "Excluir conta" },
 ];
 

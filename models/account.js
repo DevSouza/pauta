@@ -5,6 +5,7 @@ import { getClientIp } from "infra/validation.js";
 import { safeNextOrNull } from "lib/safeNext.js";
 import authentication from "models/authentication.js";
 import authToken, { TYPES } from "models/authToken.js";
+import oauth from "models/oauth.js";
 import password from "models/password.js";
 import rateLimit from "models/rateLimit.js";
 import session from "models/session.js";
@@ -366,6 +367,7 @@ async function changePassword(context, { current_password: currentPassword, new_
             values: [currentUser.id, context.session.id],
         });
         await authToken.invalidateAll(currentUser.id, TYPES.RESET_PASSWORD, { executor: client });
+        await oauth.revokeAllByUserIds([currentUser.id], { executor: client });
     });
 
     await accountEmails.sendPasswordChangedNotice({ to: currentUser.email, name: currentUser.name });
@@ -412,6 +414,7 @@ async function resetPassword(plainToken, { password: newPassword }) {
 
         await authToken.invalidateAll(consumed.user_id, TYPES.RESET_PASSWORD, { executor: client });
         await client.query({ text: "DELETE FROM sessions WHERE user_id = $1;", values: [consumed.user_id] });
+        await oauth.revokeAllByUserIds([consumed.user_id], { executor: client });
     });
 }
 
@@ -482,6 +485,7 @@ async function deactivate(currentUser, { password: plainPassword }) {
             values: [currentUser.id],
         });
         await client.query({ text: "DELETE FROM sessions WHERE user_id = $1;", values: [currentUser.id] });
+        await oauth.revokeAllByUserIds([currentUser.id], { executor: client });
         await authToken.invalidateAll(currentUser.id, TYPES.CHANGE_EMAIL, { executor: client });
         await authToken.invalidateAll(currentUser.id, TYPES.VERIFY_EMAIL, { executor: client });
 

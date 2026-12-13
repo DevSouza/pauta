@@ -11,6 +11,7 @@ Plataforma para documentar discussões e decisões de equipes: discussões em Ma
 - **Conta:** cadastro com confirmação de e-mail, login, sessões ativas, recuperação e troca de senha, perfil (nome, username e e-mail), exclusão de conta com reativação em até 30 dias e anonimização depois.
 - **Grupos:** grupos privados, papéis (Leitor, Comentarista, Escritor, Administrador), convites por e-mail, arquivar, lixeira com restauração em 30 dias.
 - **Discussões:** Markdown com Mermaid, número `#N` por grupo, status aberta/fechada, responsável, filtros e busca, comentários com moderação.
+- **IA:** conector MCP (OAuth) para a própria IA da pessoa ler, buscar, escrever e comentar discussões; a URL fica em Conta > Conexões.
 - **Interface:** pt-BR, funciona no celular, tema claro e escuro.
 
 ## Rodando localmente
@@ -96,7 +97,7 @@ Em desenvolvimento também dá para usar o endpoint `GET/POST /api/v1/migrations
 
 ## Rotinas agendadas
 
-`GET /api/v1/cron/daily` roda uma vez por dia (06:00 UTC, configurado em `vercel.json`): anonimiza contas desativadas há 30 dias, apaga de vez grupos na lixeira há 30 dias, marca convites vencidos e limpa sessões, links de e-mail e janelas de rate limit antigos. Exige `Authorization: Bearer <CRON_SECRET>`; a Vercel manda esse header sozinha. Para rodar em desenvolvimento:
+`GET /api/v1/cron/daily` roda uma vez por dia (06:00 UTC, configurado em `vercel.json`): anonimiza contas desativadas há 30 dias, apaga de vez grupos na lixeira há 30 dias, marca convites vencidos e limpa sessões, links de e-mail, janelas de rate limit e tokens de aplicativos conectados vencidos. Exige `Authorization: Bearer <CRON_SECRET>`; a Vercel manda esse header sozinha. Para rodar em desenvolvimento:
 
 ```bash
 curl -H "Authorization: Bearer dev-cron-secret" http://localhost:3000/api/v1/cron/daily
@@ -106,15 +107,15 @@ curl -H "Authorization: Bearer dev-cron-secret" http://localhost:3000/api/v1/cro
 
 O `vercel.json` já define o _Build Command_ (`npm run migrations:deploy && npm run build`) e o cron. Configure as variáveis de ambiente do projeto:
 
-| Variável          | Valor                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`    | URL **com pooling** do Neon (host com `-pooler`), usada pelo app                            |
-| `DIRECT_URL`      | URL **direta** do Neon, usada pelas migrations (o advisory lock não passa pelo pooler)      |
-| `APP_URL`         | URL pública do app, ex.: `https://pauta.exemplo.com` (links dos e-mails e checagem de CSRF) |
-| `EMAIL_TRANSPORT` | `resend`                                                                                    |
-| `RESEND_API_KEY`  | Chave da API do Resend                                                                      |
-| `EMAIL_FROM`      | Remetente verificado no Resend, ex.: `Pauta <nao-responda@pauta.exemplo.com>`               |
-| `CRON_SECRET`     | Segredo aleatório longo (ex.: `openssl rand -hex 32`); sem ele, a rota de cron recusa tudo  |
+| Variável          | Valor                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`    | URL **com pooling** do Neon (host com `-pooler`), usada pelo app                                                                                                          |
+| `DIRECT_URL`      | URL **direta** do Neon, usada pelas migrations (o advisory lock não passa pelo pooler)                                                                                    |
+| `APP_URL`         | URL pública do app, ex.: `https://pauta.exemplo.com` (links dos e-mails, checagem de CSRF e endereços do OAuth/MCP: precisa ser exatamente o domínio que as pessoas usam) |
+| `EMAIL_TRANSPORT` | `resend`                                                                                                                                                                  |
+| `RESEND_API_KEY`  | Chave da API do Resend                                                                                                                                                    |
+| `EMAIL_FROM`      | Remetente verificado no Resend, ex.: `Pauta <nao-responda@pauta.exemplo.com>`                                                                                             |
+| `CRON_SECRET`     | Segredo aleatório longo (ex.: `openssl rand -hex 32`); sem ele, a rota de cron recusa tudo                                                                                |
 
 Não defina `TRUST_PROXY_HEADERS` na Vercel: lá o IP do cliente já vem de headers que a própria plataforma preenche (`VERCEL=1`). Fora da Vercel, só ligue essa variável atrás de um proxy que sobrescreva `x-real-ip`/`x-forwarded-for`.
 
