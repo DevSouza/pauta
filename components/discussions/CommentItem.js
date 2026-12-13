@@ -20,6 +20,7 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
     const [editing, setEditing] = useState(false);
     const [replying, setReplying] = useState(false);
     const [draft, setDraft] = useState(comment.content_md ?? "");
+    const [pickedReferences, setPickedReferences] = useState([]);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -53,7 +54,7 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
         setSaving(true);
         setError(null);
         try {
-            await api(`/api/v1/comments/${comment.id}`, { method: "PATCH", body: { content_md: draft } });
+            await api(`/api/v1/comments/${comment.id}`, { method: "PATCH", body: { content_md: draft, picked_references: pickedReferences } });
             setEditing(false);
             await onChanged?.();
         } catch (saveError) {
@@ -65,7 +66,11 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
 
     return (
         <div className="flex flex-col gap-3">
-            <article className="flex flex-col gap-2 rounded-xl border border-border bg-surface" aria-label={`Comentário de ${authorName}`}>
+            <article
+                id={`post-${comment.id}`}
+                className="scroll-mt-24 flex flex-col gap-2 rounded-xl border border-border bg-surface"
+                aria-label={`Comentário de ${authorName}`}
+            >
                 <PostHeader
                     author={comment.author}
                     createdAt={comment.created_at}
@@ -88,6 +93,7 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                                       label: "Editar",
                                       onSelect: () => {
                                           setDraft(comment.content_md);
+                                          setPickedReferences([]);
                                           setEditing(true);
                                       },
                                   },
@@ -106,6 +112,8 @@ export default function CommentItem({ comment, onChanged, isModeration = false, 
                             <MarkdownEditor
                                 label="Editar comentário"
                                 saved={comment}
+                                pickedReferences={pickedReferences}
+                                onPickReference={(number) => setPickedReferences((numbers) => [...numbers, number])}
                                 hideLabel
                                 value={draft}
                                 onChange={setDraft}

@@ -22,7 +22,7 @@ export default function PostHeader({ postId, author, createdAt, edited = false, 
     const [historyOpen, setHistoryOpen] = useState(false);
 
     return (
-        <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-4 py-2 text-[13px] text-muted">
+        <header className="flex items-center justify-between gap-2 rounded-t-[11px] border-b border-border bg-surface-2 px-4 py-2 text-[13px] text-muted">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <UserName user={author} withAvatar />
                 <span>

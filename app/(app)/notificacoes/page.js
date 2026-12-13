@@ -57,7 +57,7 @@ export default function NotificationsPage() {
                                     {item.read_at ? "" : <span className="sr-only"> (não lida)</span>}
                                 </p>
                                 <Link
-                                    href={`/grupos/${item.group.id}/discussoes/${item.discussion.id}`}
+                                    href={`/grupos/${item.group.id}/discussoes/${item.discussion.id}#post-${item.post_id}`}
                                     onClick={() => {
                                         if (!item.read_at) run(() => api(`/api/v1/notifications/${item.id}`, { method: "PATCH" }));
                                     }}

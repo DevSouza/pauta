@@ -19,6 +19,7 @@ export const CONTENT_MAX_LENGTH = 50000;
 export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onSaveDraft, onCancel, saved }) {
     const [title, setTitle] = useState(initialValues.title ?? "");
     const [content, setContent] = useState(initialValues.content_md ?? "");
+    const [pickedReferences, setPickedReferences] = useState([]);
     const [assigneeIds, setAssigneeIds] = useState(initialValues.assignee_ids ?? []);
     const { data: candidates } = useAssignees(groupId, { enabled: showAssignee });
     const candidatesById = new Map((candidates ?? []).map(({ user }) => [user.id, user]));
@@ -43,7 +44,7 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
         setSubmitting(true);
         setError(null);
         try {
-            const payload = { title: title.trim(), content_md: content };
+            const payload = { title: title.trim(), content_md: content, picked_references: pickedReferences };
             if (showAssignee) {
                 payload.assignee_ids = assigneeIds;
                 payload.tag_ids = tagIds;
@@ -83,6 +84,8 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
                     <MarkdownEditor
                         label="Conteúdo"
                         saved={saved}
+                        pickedReferences={pickedReferences}
+                        onPickReference={(number) => setPickedReferences((numbers) => [...numbers, number])}
                         value={content}
                         onChange={setContent}
                         characterLimit={CONTENT_MAX_LENGTH}
@@ -93,15 +96,19 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
 
                 {showAssignee && (
                     <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 text-sm lg:self-start">
-                        <div className="flex flex-col items-start gap-2">
-                            <span className="eyebrow">Atribuídos</span>
+                        <div className="flex flex-col gap-2">
+                            <div className="flex min-h-7 items-center justify-between gap-2">
+                                <span className="eyebrow">Atribuídos</span>
+                                <AssigneeMenu groupId={groupId} selectedIds={assigneeIds} onChange={setAssigneeIds} />
+                            </div>
                             <AssigneeList assignees={assigneeIds.map((id) => candidatesById.get(id)).filter(Boolean)} />
-                            <AssigneeMenu groupId={groupId} selectedIds={assigneeIds} onChange={setAssigneeIds} />
                         </div>
-                        <div className="flex flex-col items-start gap-2">
-                            <span className="eyebrow">Tags</span>
+                        <div className="flex flex-col gap-2">
+                            <div className="flex min-h-7 items-center justify-between gap-2">
+                                <span className="eyebrow">Tags</span>
+                                <TagMenu groupId={groupId} selectedIds={tagIds} onChange={setTagIds} />
+                            </div>
                             <TagList tags={(tags ?? []).filter((tag) => tagIds.includes(tag.id))} emptyText="Sem tags" />
-                            <TagMenu groupId={groupId} selectedIds={tagIds} onChange={setTagIds} />
                         </div>
                         <div className="flex flex-col gap-2">
                             <span className="eyebrow">Datas</span>

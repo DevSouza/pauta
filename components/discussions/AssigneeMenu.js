@@ -1,10 +1,11 @@
 "use client";
 
-import { ActionList, ActionMenu, Spinner, Tooltip } from "@primer/react";
-import { PeopleIcon } from "@primer/octicons-react";
+import { ActionList, ActionMenu, IconButton, Spinner, Tooltip } from "@primer/react";
+import { GearIcon } from "@primer/octicons-react";
 import RoleLabel from "components/ui/RoleLabel";
 import UserAvatar from "components/layout/UserAvatar";
 import UserName, { userLabel } from "components/discussions/UserName";
+import useDeferredSelection from "hooks/discussions/useDeferredSelection";
 import { useAssignees } from "hooks/discussions/useDiscussions";
 
 // Atribuição de pessoas a uma discussão (várias por discussão). Só lista quem pode ser atribuído (membros ativos,
@@ -14,25 +15,28 @@ import { useAssignees } from "hooks/discussions/useDiscussions";
 export const MAX_ASSIGNEES = 10;
 
 /**
- * Menu de seleção múltipla. Cada clique marca ou desmarca a pessoa e chama `onChange(ids)` com a lista nova completa.
+ * Menu de seleção múltipla. Cada clique marca ou desmarca a pessoa; ao fechar, se algo mudou, chama `onChange(ids)`
+ * com a lista nova completa.
  *
- * Props: `groupId`, `selectedIds` (array de ids), `onChange(ids)`, `label` (texto do botão), `disabled`, `loading`.
+ * Props: `groupId`, `selectedIds` (array de ids), `onChange(ids)`, `disabled`, `loading`.
  */
-export function AssigneeMenu({ groupId, selectedIds = [], onChange, label, disabled = false, loading = false }) {
+export function AssigneeMenu({ groupId, selectedIds = [], onChange, disabled = false, loading = false }) {
     const { data: candidates, isLoading, error } = useAssignees(groupId, { enabled: !disabled });
-    const selected = new Set(selectedIds);
+    const selection = useDeferredSelection({ selectedIds, onChange, loading });
+    const selected = new Set(selection.ids);
     const full = selected.size >= MAX_ASSIGNEES;
 
     function toggle(userId) {
-        if (selected.has(userId)) onChange(selectedIds.filter((id) => id !== userId));
-        else if (!full) onChange([...selectedIds, userId]);
+        if (selected.has(userId)) selection.setIds(selection.ids.filter((id) => id !== userId));
+        else if (!full) selection.setIds([...selection.ids, userId]);
     }
 
     return (
-        <ActionMenu>
-            <ActionMenu.Button size="small" leadingVisual={PeopleIcon} disabled={disabled || loading}>
-                {loading ? "Salvando…" : (label ?? (selected.size > 0 ? "Mudar atribuições" : "Atribuir pessoas"))}
-            </ActionMenu.Button>
+        <ActionMenu open={selection.open} onOpenChange={selection.onOpenChange}>
+            <ActionMenu.Anchor>
+                {/* O aria-label vira a dica (tooltip) do IconButton. */}
+                <IconButton icon={GearIcon} variant="invisible" size="small" aria-label="Atribuir pessoas" disabled={disabled} loading={loading} />
+            </ActionMenu.Anchor>
             <ActionMenu.Overlay width="medium">
                 <ActionList selectionVariant="multiple" role="menu" aria-label="Pessoas atribuídas à discussão">
                     <ActionList.Group>
@@ -78,7 +82,13 @@ export function AssigneeMenu({ groupId, selectedIds = [], onChange, label, disab
                     {selected.size > 0 && (
                         <>
                             <ActionList.Divider />
-                            <ActionList.Item variant="danger" onSelect={() => onChange([])}>
+                            <ActionList.Item
+                                variant="danger"
+                                onSelect={(event) => {
+                                    event.preventDefault();
+                                    selection.setIds([]);
+                                }}
+                            >
                                 Remover todas as atribuições
                             </ActionList.Item>
                         </>

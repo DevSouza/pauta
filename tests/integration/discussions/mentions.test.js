@@ -32,6 +32,21 @@ describe("citação #N vale o que existia quando foi escrita", () => {
         expect(again.body.references).toEqual([2]);
     });
 
+    test("#N escolhido na lista passa a valer, mesmo já estando no texto", async () => {
+        const { group, writer, commenter } = await createScenario();
+        const first = await createDiscussion(group.id, writer.cookie, { content_md: "Depende da #2" });
+        const comment = await createComment(first.id, commenter.cookie, "ver #2");
+        await createDiscussion(group.id, writer.cookie);
+        const patch = (path, cookie, content_md) => call(path, { method: "PATCH", cookie, body: { content_md, picked_references: [2, 99, "x"] } });
+
+        // Texto igual: passa a citar sem criar versão.
+        const same = await patch(`/api/v1/discussions/${first.id}`, writer.cookie, "Depende da #2");
+        expect(same.body).toMatchObject({ references: [2], edited: false });
+
+        const changed = await patch(`/api/v1/comments/${comment.id}`, commenter.cookie, "ver #2 de novo");
+        expect(changed.body.references).toEqual([2]);
+    });
+
     test("comentário: mesmo critério, e \\#N nunca conta", async () => {
         const { group, writer, commenter } = await createScenario();
         const created = await createDiscussion(group.id, writer.cookie);
@@ -71,6 +86,7 @@ describe("notificações de menção", () => {
         let mine = await inbox(commenter.cookie);
         expect(mine.unread).toBe(1);
         expect(mine.notifications[0]).toMatchObject({
+            post_id: created.id,
             in_comment: false,
             read_at: null,
             actor: { id: writer.user.id },

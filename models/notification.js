@@ -51,7 +51,7 @@ const VISIBLE_FROM = `
 async function list(userId) {
     const result = await database.query({
         text: `
-            SELECT n.id, n.created_at, n.read_at, p.parent_id,
+            SELECT n.id, n.created_at, n.read_at, n.post_id, p.parent_id,
                    g.id AS group_id, g.name AS group_name, d.id AS discussion_id, d.number, d.title,
                    a.id AS actor_id, a.username, a.name, a.deleted_at, a.anonymized_at
             ${VISIBLE_FROM}
@@ -67,6 +67,7 @@ async function list(userId) {
         notifications: result.rows.map((row) => ({
             id: row.id,
             type: "mention",
+            post_id: row.post_id,
             in_comment: row.parent_id !== null,
             created_at: row.created_at,
             read_at: row.read_at,

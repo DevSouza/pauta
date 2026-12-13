@@ -21,6 +21,7 @@ import ReadOnlyNotice from "components/discussions/ReadOnlyNotice";
 import PostHeader from "components/discussions/PostHeader";
 import UserName from "components/discussions/UserName";
 import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
+import useHighlightPost from "hooks/discussions/useHighlightPost";
 import useDocumentTitle from "hooks/useDocumentTitle";
 import { toggleTask } from "lib/markdownText";
 
@@ -34,6 +35,8 @@ export default function DiscussionPage() {
     const { data: discussion, error, isLoading, mutate: mutateDiscussion } = useDiscussion(discussionId);
     const { data: comments, error: commentsError, mutate: mutateComments } = useComments(discussionId);
     useDocumentTitle(discussion ? `#${discussion.number} ${discussion.title}` : null);
+
+    useHighlightPost(discussionId);
 
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -165,7 +168,8 @@ export default function DiscussionPage() {
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
                     {/* O conteúdo da discussão é o primeiro post da conversa: mesmo cartão e cabeçalho dos comentários. */}
                     <article
-                        className="min-w-0 self-start overflow-hidden rounded-xl border border-border bg-surface"
+                        id={`post-${discussion.id}`}
+                        className="scroll-mt-24 min-w-0 self-start overflow-hidden rounded-xl border border-border bg-surface"
                         aria-label={`Discussão aberta por ${discussion.author?.name ?? "alguém"}`}
                     >
                         <PostHeader
@@ -193,23 +197,25 @@ export default function DiscussionPage() {
 
                     <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-4 text-sm lg:self-start">
                         <div className="flex flex-col gap-2">
-                            <span className="eyebrow">Atribuídos</span>
+                            <div className="flex min-h-7 items-center justify-between gap-2">
+                                <span className="eyebrow">Atribuídos</span>
+                                {permissions.can_assign && (
+                                    <AssigneeMenu
+                                        groupId={groupId}
+                                        selectedIds={discussion.assignees.map((assignee) => assignee.id)}
+                                        loading={busy === "assignees"}
+                                        onChange={(assigneeIds) =>
+                                            run("assignees", () =>
+                                                api(`/api/v1/discussions/${discussion.id}/assignees`, {
+                                                    method: "PUT",
+                                                    body: { assignee_ids: assigneeIds },
+                                                }),
+                                            )
+                                        }
+                                    />
+                                )}
+                            </div>
                             <AssigneeList assignees={discussion.assignees} />
-                            {permissions.can_assign && (
-                                <AssigneeMenu
-                                    groupId={groupId}
-                                    selectedIds={discussion.assignees.map((assignee) => assignee.id)}
-                                    loading={busy === "assignees"}
-                                    onChange={(assigneeIds) =>
-                                        run("assignees", () =>
-                                            api(`/api/v1/discussions/${discussion.id}/assignees`, {
-                                                method: "PUT",
-                                                body: { assignee_ids: assigneeIds },
-                                            }),
-                                        )
-                                    }
-                                />
-                            )}
                         </div>
                         <DiscussionMeta
                             groupId={groupId}

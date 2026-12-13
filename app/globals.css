@@ -364,3 +364,28 @@ body {
         scroll-behavior: auto !important;
     }
 }
+
+/* Post aberto a partir de uma notificação (useHighlightPost): contorno e menção em destaque que somem sozinhos. */
+[data-highlight] {
+    animation: post-highlight 4s ease-out;
+}
+
+[data-highlight] [data-me] {
+    animation: mention-highlight 4s ease-out;
+}
+
+@keyframes post-highlight {
+    0%,
+    60% {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 55%, transparent);
+    }
+}
+
+@keyframes mention-highlight {
+    0%,
+    60% {
+        background-color: var(--accent);
+        color: var(--bg);
+    }
+}

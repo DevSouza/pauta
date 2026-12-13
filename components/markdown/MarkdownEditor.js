@@ -15,13 +15,15 @@ const TABS = [
 ];
 
 // Na edição, repete a regra do servidor: um "#5" ou "@nome" que já era texto comum continua sendo.
-function previewLinks(value, saved) {
+function previewLinks(value, saved, picked) {
     if (!saved) return {};
     const oldNumbers = new Set(extractReferenceNumbers(saved.content_md));
     const oldNames = extractMentionNames(saved.content_md);
     const kept = new Set((saved.mentions ?? []).map((name) => name.toLowerCase()));
     return {
-        references: extractReferenceNumbers(value).filter((number) => !oldNumbers.has(number) || saved.references?.includes(number)),
+        references: extractReferenceNumbers(value).filter(
+            (number) => !oldNumbers.has(number) || saved.references?.includes(number) || picked.includes(number),
+        ),
         mentions: [...extractMentionNames(value)].filter((name) => !oldNames.has(name) || kept.has(name)),
     };
 }
@@ -48,6 +50,8 @@ function previewLinks(value, saved) {
  * - `caption`: texto de ajuda (padrão: dica de Markdown e Mermaid). `validationMessage`: erro do campo.
  * - `saved`: o post em edição ({ content_md, references, mentions }), para a pré-visualização não marcar o que já
  *   estava escrito sem valer como marcação.
+ * - `pickedReferences`, `onPickReference(número)`: na edição, os "#N" escolhidos na lista, que passam a valer mesmo já
+ *   estando no texto. Quem salva envia a lista em `picked_references`.
  * - `onSubmitShortcut`: chamado com Ctrl/Cmd+Enter (ex.: enviar comentário).
  */
 export default function MarkdownEditor({
@@ -67,6 +71,8 @@ export default function MarkdownEditor({
     onSubmitShortcut,
     id,
     saved,
+    pickedReferences = [],
+    onPickReference,
 }) {
     const [tab, setTab] = useState("write");
     const baseId = useId();
@@ -76,7 +82,7 @@ export default function MarkdownEditor({
     const isMac = useIsMac();
     const { groupId } = useParams();
     const containerRef = useRef(null);
-    const autocomplete = useAutocomplete({ groupId, textareaRef, containerRef, onChange });
+    const autocomplete = useAutocomplete({ groupId, textareaRef, containerRef, onChange, onPickReference });
     const listId = `${baseId}-suggestions`;
 
     function format(action) {
@@ -195,7 +201,9 @@ export default function MarkdownEditor({
                     className="overflow-y-auto px-4 py-3"
                     style={{ minHeight }}
                 >
-                    {!showWrite && <MarkdownView content={value} emptyText="Nada para visualizar ainda." {...previewLinks(value, saved)} />}
+                    {!showWrite && (
+                        <MarkdownView content={value} emptyText="Nada para visualizar ainda." {...previewLinks(value, saved, pickedReferences)} />
+                    )}
                 </div>
             </div>
 

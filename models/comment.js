@@ -262,6 +262,8 @@ async function update(viewerId, commentId, input = {}) {
     }
 
     const content = await mention.encode(context.group.id, validateContent(input.content_md), commentRow.content_md);
+    const picked = postReference.parsePicked(input.picked_references);
+    const references = { postId: commentRow.id, groupId: context.group.id, content, previousContent: commentRow.content_md, picked };
 
     // Salvar sem mudar o texto não cria versão nem marca como editado.
     if (content !== commentRow.content_md) {
@@ -272,12 +274,7 @@ async function update(viewerId, commentId, input = {}) {
                 values: [commentRow.id, content],
             });
             await postRevision.record(client, { postId: commentRow.id, editorId: viewerId, contentMd: content });
-            await postReference.sync(client, {
-                postId: commentRow.id,
-                groupId: context.group.id,
-                content,
-                previousContent: commentRow.content_md,
-            });
+            await postReference.sync(client, references);
             await notification.syncMentions(client, {
                 postId: commentRow.id,
                 groupId: context.group.id,
@@ -286,6 +283,9 @@ async function update(viewerId, commentId, input = {}) {
                 previousContent: commentRow.content_md,
             });
         });
+    } else if (picked.length > 0) {
+        // Escolher na lista um "#N" que já estava no texto passa a valer, sem criar versão.
+        await database.transaction((client) => postReference.sync(client, references));
     }
 
     return findOneForViewer(viewerId, commentRow.id);

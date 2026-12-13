@@ -12,6 +12,7 @@ import { TaskCheckbox, TaskControlContext, TaskItem } from "components/markdown/
 import FormError from "components/ui/FormError";
 import StatusLabel from "components/ui/StatusLabel";
 import { useReferences } from "hooks/groups/useReferences";
+import useUser from "hooks/useUser";
 import { extractReferenceNumbers, neutralizeEscapes } from "lib/markdownText";
 
 // Renderiza o Markdown salvo pelo usuário (discussões e comentários).
@@ -95,7 +96,7 @@ const components = {
 };
 
 // Links criados pelo remarkReferences: referência a discussão (status, título e número) e menção a membro.
-function referenceAnchor(discussionsByHref, membersByUsername) {
+function referenceAnchor(discussionsByHref, membersByUsername, viewerUsername) {
     return function Anchor({ node, href, children, ...props }) {
         const referenced = discussionsByHref.get(href);
         if (referenced) {
@@ -113,7 +114,12 @@ function referenceAnchor(discussionsByHref, membersByUsername) {
         if (href?.startsWith(MENTION_PREFIX)) {
             const member = membersByUsername.get(href.slice(MENTION_PREFIX.length));
             return (
-                <span className="rounded bg-accent/12 px-1 font-semibold text-accent" title={member?.name}>
+                // data-me: a menção a quem está lendo, alvo da rolagem vinda de uma notificação.
+                <span
+                    data-me={member && member.username === viewerUsername ? "" : undefined}
+                    className="rounded bg-accent/12 px-1 font-semibold text-accent"
+                    title={member?.name}
+                >
                     {children}
                 </span>
             );
@@ -148,6 +154,7 @@ export default function MarkdownView({ content, className = "", emptyText, refer
         }
     }
 
+    const { user } = useUser({ redirectOnUnauthorized: false });
     const { groupId } = useParams();
     const numbers = extractReferenceNumbers(content ?? "");
     const hasMention = (content ?? "").includes("@");
@@ -171,7 +178,7 @@ export default function MarkdownView({ content, className = "", emptyText, refer
                 <ReactMarkdown
                     remarkPlugins={[remarkGfm, [remarkReferences, { discussionHrefs, usernames: new Set(membersByUsername.keys()) }]]}
                     rehypePlugins={[[rehypeSanitize, schema]]}
-                    components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername) }}
+                    components={{ ...components, a: referenceAnchor(discussionsByHref, membersByUsername, user?.username) }}
                 >
                     {neutralizeEscapes(content)}
                 </ReactMarkdown>

@@ -38,7 +38,7 @@ function caretPosition(textarea, index) {
     return position;
 }
 
-export function useAutocomplete({ groupId, textareaRef, containerRef, onChange }) {
+export function useAutocomplete({ groupId, textareaRef, containerRef, onChange, onPickReference }) {
     const [trigger, setTrigger] = useState(null);
     const [active, setActive] = useState(0);
     const { data } = useReferences(groupId, { q: trigger?.char === "#" ? trigger.query : undefined, enabled: Boolean(trigger) });
@@ -80,6 +80,7 @@ export function useAutocomplete({ groupId, textareaRef, containerRef, onChange }
             const caret = trigger.start + text.length;
             requestAnimationFrame(() => textarea.setSelectionRange(caret, caret));
         }
+        if (item.discussion) onPickReference?.(item.discussion.number);
         setTrigger(null);
     }
 

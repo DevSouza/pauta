@@ -12,11 +12,18 @@ export default function DiscussionMeta({ groupId, discussion, canManage, busy, o
     return (
         <>
             <div className="flex flex-col gap-2">
-                <span className="eyebrow">Tags</span>
+                <div className="flex min-h-7 items-center justify-between gap-2">
+                    <span className="eyebrow">Tags</span>
+                    {canManage && (
+                        <TagMenu
+                            groupId={groupId}
+                            selectedIds={discussion.tags.map((tag) => tag.id)}
+                            loading={busy === "tags"}
+                            onChange={onSaveTags}
+                        />
+                    )}
+                </div>
                 <TagList tags={discussion.tags} emptyText="Sem tags" />
-                {canManage && (
-                    <TagMenu groupId={groupId} selectedIds={discussion.tags.map((tag) => tag.id)} loading={busy === "tags"} onChange={onSaveTags} />
-                )}
             </div>
             <div className="flex flex-col gap-2">
                 <span className="eyebrow">Datas</span>
