@@ -62,9 +62,10 @@ async function listForViewer(viewerId, postId) {
                    ARRAY(SELECT ref.number FROM post_references ref WHERE ref.post_id = p.id) AS reference_numbers
             FROM posts p
             LEFT JOIN posts root ON root.id = p.root_id
-            WHERE p.id = $1 AND p.deleted_at IS NULL AND (p.root_id IS NULL OR root.deleted_at IS NULL);
+            WHERE p.id = $1 AND p.deleted_at IS NULL AND (p.root_id IS NULL OR root.deleted_at IS NULL)
+              AND (p.status IS DISTINCT FROM 'draft' OR p.author_id = $2);
         `,
-        values: [postId],
+        values: [postId, viewerId],
     });
     if (postResult.rowCount === 0) throw postNotFound();
     const post = postResult.rows[0];

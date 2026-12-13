@@ -48,7 +48,7 @@ async function list(viewerId, groupId, { numbers, q } = {}) {
         text: `
             SELECT d.id, d.number, d.title, d.status
             FROM posts d
-            WHERE d.group_id = $1 AND d.parent_id IS NULL AND d.deleted_at IS NULL ${condition}
+            WHERE d.group_id = $1 AND d.parent_id IS NULL AND d.deleted_at IS NULL AND d.status <> 'draft' ${condition}
             ORDER BY d.updated_at DESC
             LIMIT ${limit};
         `,

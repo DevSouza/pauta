@@ -45,7 +45,12 @@ export default function NewDiscussionPage() {
             {canCreate && (
                 <DiscussionForm
                     groupId={groupId}
-                    submitLabel="Abrir discussão"
+                    submitLabel="Publicar"
+                    onSaveDraft={async (payload) => {
+                        const body = { ...payload, draft: true };
+                        const created = await api(`/api/v1/groups/${groupId}/discussions`, { method: "POST", body });
+                        router.push(`/grupos/${groupId}/discussoes/${created.id}`);
+                    }}
                     onCancel={() => router.push(groupHref)}
                     onSubmit={async (payload) => {
                         const created = await api(`/api/v1/groups/${groupId}/discussions`, { method: "POST", body: payload });

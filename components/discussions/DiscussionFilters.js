@@ -13,6 +13,7 @@ const STATUS_OPTIONS = [
     { value: "open", label: "Abertas" },
     { value: "closed", label: "Fechadas" },
     { value: "all", label: "Todas" },
+    { value: "draft", label: "Rascunhos" },
 ];
 
 const ASSIGNEE_OPTIONS = [

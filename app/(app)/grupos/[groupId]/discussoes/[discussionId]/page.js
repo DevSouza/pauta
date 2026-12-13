@@ -37,7 +37,7 @@ export default function DiscussionPage() {
 
     const [editing, setEditing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const [busy, setBusy] = useState(null); // "status" | "assignees" | "tags" | "dates"
+    const [busy, setBusy] = useState(null); // "status" | "assignees" | "tags" | "dates" | "publish"
     const [actionError, setActionError] = useState(null);
 
     async function refreshAll() {
@@ -94,6 +94,7 @@ export default function DiscussionPage() {
 
     const { permissions } = discussion;
     const isClosed = discussion.status === "closed";
+    const isDraft = discussion.status === "draft";
 
     return (
         <div className="flex w-full flex-col gap-6">
@@ -128,6 +129,21 @@ export default function DiscussionPage() {
             </header>
 
             <ReadOnlyNotice discussion={discussion} />
+
+            {isDraft && !editing && (
+                <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-muted">Este é um rascunho: só você vê. Ao publicar, o grupo passa a ver e as menções são avisadas.</p>
+                    {permissions.can_publish && (
+                        <Button
+                            variant="primary"
+                            loading={busy === "publish"}
+                            onClick={() => run("publish", () => api(`/api/v1/discussions/${discussion.id}/publish`, { method: "POST" }))}
+                        >
+                            Publicar
+                        </Button>
+                    )}
+                </div>
+            )}
 
             {editing ? (
                 <section className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
@@ -213,7 +229,8 @@ export default function DiscussionPage() {
 
             <FormError error={actionError} />
 
-            <section className="flex flex-col gap-4" aria-labelledby="comentarios">
+            {/* Rascunho ainda não tem conversa. */}
+            <section className={isDraft ? "hidden" : "flex flex-col gap-4"} aria-labelledby="comentarios">
                 <h2 id="comentarios" className="sr-only">
                     Comentários
                 </h2>

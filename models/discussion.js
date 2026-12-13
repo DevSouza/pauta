@@ -20,11 +20,14 @@ import user from "models/user.js";
 // - Menções são gravadas como `<@id>` (models/mention.js) e devolvidas como `@username`.
 // - Fechar/reabrir e mudar as atribuições: Administrador, autor (Escritor+) ou qualquer pessoa atribuída (Comentarista+).
 //   Mudar as atribuições só com a discussão aberta. Atribuídos: até MAX_ASSIGNEES membros ativos, Comentarista+.
+// - Rascunho: só o autor vê, edita, exclui e publica; sem comentários, fechamento, notificações nem citações.
 // - Grupo arquivado: tudo somente leitura (requireGroupAccess bloqueia escrita por padrão).
 
 export const TITLE_MAX_LENGTH = 200;
 export const CONTENT_MAX_LENGTH = 50000;
 export const STATUSES = ["open", "closed"];
+// Rascunho (RF-DISC-11): só o autor vê, até publicar (vira "open").
+export const DRAFT = "draft";
 
 // Máximo de pessoas atribuídas a uma discussão (mesmo limite do GitHub).
 export const MAX_ASSIGNEES = 10;
@@ -188,6 +191,8 @@ function toDetailJSON(row, { group, membership, viewerId, events = [] }) {
         // Editada = tem mais de uma versão (post_revisions). updated_at não serve: muda também com comentários,
         // status e atribuições.
         ...postRevision.editInfo(row),
+        // Mexer no rascunho não é "editar": o histórico começa na publicação.
+        ...(row.status === DRAFT ? { edited: false, edited_at: null } : {}),
         closed_by: pickUser(row, "closer_user"),
         events,
         group: { id: group.id, name: group.name, archived: Boolean(group.archived_at) },
@@ -202,6 +207,18 @@ function computePermissions(row, { group, membership, viewerId }) {
     const role = membership.role;
     const archived = Boolean(group.archived_at);
     const open = row.status === "open";
+    if (row.status === DRAFT) {
+        const own = !archived && row.author_id === viewerId && authorization.hasMinRole(role, ROLES.WRITER);
+        return {
+            can_edit: own,
+            can_delete: own,
+            can_publish: own,
+            can_assign: own,
+            can_change_status: false,
+            can_comment: false,
+            can_moderate_comments: false,
+        };
+    }
     const isAdmin = role === ROLES.ADMIN;
     const isAuthorWriter = row.author_id === viewerId && authorization.hasMinRole(role, ROLES.WRITER);
     const isAssignee = (row.assignee_ids ?? []).includes(viewerId) && authorization.hasMinRole(role, ROLES.COMMENTER);
@@ -235,6 +252,7 @@ async function loadWithAccess(userId, discussionId, { forWrite = false, client }
     });
     if (result.rowCount === 0) throw discussionNotFound();
     const row = result.rows[0];
+    if (row.status === DRAFT && row.author_id !== userId) throw discussionNotFound();
 
     let access;
     try {
@@ -340,7 +358,8 @@ async function listByGroup(viewerId, groupId, filters = {}) {
     };
 
     const status = filters.status || "all";
-    if (status !== "all") conditions.push(`d.status = ${param(validateStatus(status))}`);
+    if (status !== "all") conditions.push(`d.status = ${param(status === DRAFT ? DRAFT : validateStatus(status))}`);
+    conditions.push(`(d.status <> 'draft' OR d.author_id = ${param(viewerId)})`);
 
     if (filters.assignee === "none") {
         conditions.push("NOT EXISTS (SELECT 1 FROM post_assignees pa WHERE pa.post_id = d.id)");
@@ -465,6 +484,7 @@ async function create(viewerId, groupId, input = {}) {
     const tagIds = tag.parseIds(input.tag_ids);
     const { startDate, endDate } = validatePeriod(input);
     const assigneeIds = parseAssigneeIds(input.assignee_ids);
+    const status = input.draft === true ? DRAFT : "open";
 
     const discussionId = await database.transaction(async (client) => {
         const run = (query) => client.query(query);
@@ -489,10 +509,10 @@ async function create(viewerId, groupId, input = {}) {
         const inserted = await client.query({
             text: `
                 INSERT INTO posts (group_id, number, author_id, title, content_md, status, start_date, end_date)
-                VALUES ($1, $2, $3, $4, $5, 'open', $6, $7)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 RETURNING id;
             `,
-            values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content, startDate, endDate],
+            values: [group.id, counter.rows[0].last_discussion_number, viewerId, title, content, status, startDate, endDate],
         });
         const discussionId = inserted.rows[0].id;
         await postRevision.record(client, { postId: discussionId, editorId: viewerId, title, contentMd: content });
@@ -504,7 +524,9 @@ async function create(viewerId, groupId, input = {}) {
             });
         }
         await postReference.sync(client, { postId: discussionId, groupId: group.id, content });
-        await notification.syncMentions(client, { postId: discussionId, groupId: group.id, actorId: viewerId, content });
+        if (status !== DRAFT) {
+            await notification.syncMentions(client, { postId: discussionId, groupId: group.id, actorId: viewerId, content });
+        }
         await tag.setForPost(client, { groupId: group.id, postId: discussionId, tagIds });
         return discussionId;
     });
@@ -541,13 +563,15 @@ async function update(viewerId, discussionId, input = {}) {
             });
             await postRevision.record(client, { postId: row.id, editorId: viewerId, title, contentMd: content });
             await postReference.sync(client, { postId: row.id, groupId: group.id, content, previousContent: row.content_md });
-            await notification.syncMentions(client, {
-                postId: row.id,
-                groupId: group.id,
-                actorId: viewerId,
-                content,
-                previousContent: row.content_md,
-            });
+            if (row.status !== DRAFT) {
+                await notification.syncMentions(client, {
+                    postId: row.id,
+                    groupId: group.id,
+                    actorId: viewerId,
+                    content,
+                    previousContent: row.content_md,
+                });
+            }
         });
     }
 
@@ -571,6 +595,9 @@ async function remove(viewerId, discussionId) {
 async function setStatus(viewerId, discussionId, status) {
     validateStatus(status);
     const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    if (row.status === DRAFT) {
+        throw new ValidationError({ message: "Um rascunho não pode ser fechado.", action: "Publique a discussão primeiro." });
+    }
     const permissions = computePermissions(row, { group, membership, viewerId });
     assertPermission(permissions.can_change_status, {
         message: status === "closed" ? "Você não pode fechar esta discussão." : "Você não pode reabrir esta discussão.",
@@ -688,6 +715,38 @@ async function loadForManaging(viewerId, discussionId, what) {
     return access;
 }
 
+// Publica um rascunho. A discussão "nasce" agora: data de criação, histórico de versões e menções começam aqui.
+async function publish(viewerId, discussionId) {
+    const { row, group, membership } = await loadWithAccess(viewerId, discussionId, { forWrite: true });
+    if (row.status !== DRAFT) {
+        throw new ValidationError({ message: "Esta discussão já foi publicada.", action: "Atualize a página." });
+    }
+    assertPermission(computePermissions(row, { group, membership, viewerId }).can_publish, {
+        message: "Você não pode publicar este rascunho.",
+        action: "É preciso ser Escritor ou acima no grupo.",
+    });
+
+    await database.transaction(async (client) => {
+        // `status = 'draft'` no UPDATE: publicar duas vezes ao mesmo tempo não duplica o histórico nem os avisos.
+        const published = await client.query({
+            text: `
+                UPDATE posts SET status = 'open', created_at = now(), updated_at = now()
+                WHERE id = $1 AND parent_id IS NULL AND status = 'draft'
+                RETURNING title, content_md;
+            `,
+            values: [row.id],
+        });
+        if (published.rowCount === 0) return;
+        const { title, content_md: content } = published.rows[0];
+
+        await client.query({ text: "DELETE FROM post_revisions WHERE post_id = $1;", values: [row.id] });
+        await postRevision.record(client, { postId: row.id, editorId: viewerId, title, contentMd: content });
+        await notification.syncMentions(client, { postId: row.id, groupId: group.id, actorId: viewerId, content });
+    });
+
+    return findOneForViewer(viewerId, row.id);
+}
+
 const discussion = {
     TITLE_MAX_LENGTH,
     CONTENT_MAX_LENGTH,
@@ -708,6 +767,7 @@ const discussion = {
     setAssignees,
     setTags,
     setDates,
+    publish,
 };
 
 export default discussion;

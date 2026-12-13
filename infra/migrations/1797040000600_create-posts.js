@@ -39,9 +39,9 @@ export const up = (pgm) => {
     });
     pgm.addConstraint("posts", "posts_not_own_parent_check", { check: "parent_id IS NULL OR parent_id <> id" });
     pgm.addConstraint("posts", "posts_dates_order_check", { check: "start_date IS NULL OR end_date IS NULL OR end_date >= start_date" });
-    pgm.addConstraint("posts", "posts_status_check", { check: "status IS NULL OR status IN ('open', 'closed')" });
+    pgm.addConstraint("posts", "posts_status_check", { check: "status IS NULL OR status IN ('draft', 'open', 'closed')" });
     pgm.addConstraint("posts", "posts_closed_consistency_check", {
-        check: "status IS NULL OR (status = 'open' AND closed_at IS NULL AND closed_by IS NULL) OR (status = 'closed' AND closed_at IS NOT NULL)",
+        check: "status IS NULL OR (status IN ('draft', 'open') AND closed_at IS NULL AND closed_by IS NULL) OR (status = 'closed' AND closed_at IS NOT NULL)",
     });
     pgm.addConstraint("posts", "posts_title_not_blank_check", { check: "title IS NULL OR length(btrim(title)) > 0" });
     pgm.addConstraint("posts", "posts_comment_content_not_blank_check", { check: "parent_id IS NULL OR length(btrim(content_md)) > 0" });

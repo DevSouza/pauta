@@ -8,6 +8,9 @@ import { LockIcon } from "@primer/octicons-react";
 export default function ReadOnlyNotice({ discussion, className = "" }) {
     if (!discussion) return null;
 
+    // Rascunho tem o próprio aviso na página (com o botão Publicar).
+    if (discussion.status === "draft") return null;
+
     let message = null;
     if (discussion.group?.archived) {
         message = "Este grupo está arquivado. Tudo fica somente leitura até um administrador desarquivar.";

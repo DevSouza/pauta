@@ -16,7 +16,7 @@ export const CONTENT_MAX_LENGTH = 50000;
 
 // Formulário de discussão (criar ou editar). Na criação também vão atribuídos, tags e datas. `onSubmit(payload)` pode lançar o erro da
 // API, que aparece no formulário. Na edição (`showAssignee={false}`) isso muda na própria página.
-export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onCancel, saved }) {
+export default function DiscussionForm({ groupId, initialValues = {}, showAssignee = true, submitLabel, onSubmit, onSaveDraft, onCancel, saved }) {
     const [title, setTitle] = useState(initialValues.title ?? "");
     const [content, setContent] = useState(initialValues.content_md ?? "");
     const [assigneeIds, setAssigneeIds] = useState(initialValues.assignee_ids ?? []);
@@ -29,8 +29,12 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
     const [error, setError] = useState(null);
     const [titleError, setTitleError] = useState(null);
 
-    async function handleSubmit(event) {
+    function handleSubmit(event) {
         event.preventDefault();
+        submit(onSubmit);
+    }
+
+    async function submit(save) {
         if (!title.trim()) {
             setTitleError("Informe o título da discussão.");
             return;
@@ -46,7 +50,7 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
                 payload.start_date = dates.start_date || null;
                 payload.end_date = dates.end_date || null;
             }
-            await onSubmit(payload);
+            await save(payload);
         } catch (submitError) {
             setError(submitError);
             setSubmitting(false);
@@ -113,6 +117,11 @@ export default function DiscussionForm({ groupId, initialValues = {}, showAssign
                 {onCancel && (
                     <Button type="button" onClick={onCancel} disabled={submitting}>
                         Cancelar
+                    </Button>
+                )}
+                {onSaveDraft && (
+                    <Button type="button" onClick={() => submit(onSaveDraft)} disabled={submitting}>
+                        Salvar rascunho
                     </Button>
                 )}
                 <Button type="submit" variant="primary" loading={submitting}>

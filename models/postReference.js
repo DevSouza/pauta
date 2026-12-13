@@ -20,7 +20,7 @@ async function sync(client, { postId, groupId, content, previousContent = "" }) 
             text: `
                 INSERT INTO post_references (post_id, number)
                 SELECT $1, d.number FROM posts d
-                WHERE d.group_id = $2 AND d.parent_id IS NULL AND d.deleted_at IS NULL AND d.number = ANY($3::int[])
+                WHERE d.group_id = $2 AND d.parent_id IS NULL AND d.deleted_at IS NULL AND d.status <> 'draft' AND d.number = ANY($3::int[])
                 ON CONFLICT DO NOTHING;
             `,
             values: [postId, groupId, added],

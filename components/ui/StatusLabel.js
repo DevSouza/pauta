@@ -1,4 +1,4 @@
-// Status de uma discussão: "open" (Aberta, verde) ou "closed" (Fechada, neutro). Mesmo visual da landing.
+// Status de uma discussão: "open" (Aberta, verde), "closed" (Fechada, neutro) ou "draft" (Rascunho, âmbar). Mesmo visual da landing.
 //
 //   <StatusLabel status="open" />
 //   <StatusLabel status="closed" size="small" />
@@ -6,11 +6,13 @@
 export const STATUS_NAMES = {
     open: "Aberta",
     closed: "Fechada",
+    draft: "Rascunho",
 };
 
 const TONES = {
     open: "border-emerald-600/30 bg-emerald-600/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-400",
     closed: "border-muted/30 bg-muted/12 text-muted",
+    draft: "border-amber-600/30 bg-amber-500/15 text-amber-800 dark:text-amber-300",
 };
 
 export default function StatusLabel({ status, size = "medium", className = "" }) {

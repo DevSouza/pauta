@@ -156,6 +156,9 @@ async function create(viewerId, discussionId, input = {}) {
     const access = await discussion.loadWithAccess(viewerId, discussionId, { forWrite: true });
     const { row: discussionRow, membership } = access;
 
+    if (discussionRow.status === "draft") {
+        throw new ForbiddenError({ message: "Um rascunho não recebe comentários.", action: "Publique a discussão primeiro." });
+    }
     if (discussionRow.status === "closed") {
         throw new ForbiddenError({
             message: "Esta discussão está fechada e não aceita comentários.",
