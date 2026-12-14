@@ -107,15 +107,18 @@ curl -H "Authorization: Bearer dev-cron-secret" http://localhost:3000/api/v1/cro
 
 O `vercel.json` já define o _Build Command_ (`npm run migrations:deploy && npm run build`) e o cron. Configure as variáveis de ambiente do projeto:
 
-| Variável          | Valor                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`    | URL **com pooling** do Neon (host com `-pooler`), usada pelo app                                                                                                          |
-| `DIRECT_URL`      | URL **direta** do Neon, usada pelas migrations (o advisory lock não passa pelo pooler)                                                                                    |
-| `APP_URL`         | URL pública do app, ex.: `https://pauta.exemplo.com` (links dos e-mails, checagem de CSRF e endereços do OAuth/MCP: precisa ser exatamente o domínio que as pessoas usam) |
-| `EMAIL_TRANSPORT` | `resend`                                                                                                                                                                  |
-| `RESEND_API_KEY`  | Chave da API do Resend                                                                                                                                                    |
-| `EMAIL_FROM`      | Remetente verificado no Resend, ex.: `Pauta <nao-responda@pauta.exemplo.com>`                                                                                             |
-| `CRON_SECRET`     | Segredo aleatório longo (ex.: `openssl rand -hex 32`); sem ele, a rota de cron recusa tudo                                                                                |
+| Variável            | Valor                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | URL **com pooling** do Neon (host com `-pooler`), usada pelo app                                                                                                          |
+| `DIRECT_URL`        | URL **direta** do Neon, usada pelas migrations (o advisory lock não passa pelo pooler)                                                                                    |
+| `APP_URL`           | URL pública do app, ex.: `https://pauta.exemplo.com` (links dos e-mails, checagem de CSRF e endereços do OAuth/MCP: precisa ser exatamente o domínio que as pessoas usam) |
+| `EMAIL_TRANSPORT`   | `resend`                                                                                                                                                                  |
+| `RESEND_API_KEY`    | Chave da API do Resend                                                                                                                                                    |
+| `EMAIL_FROM`        | Remetente verificado no Resend, ex.: `Pauta <nao-responda@pauta.exemplo.com>`                                                                                             |
+| `CRON_SECRET`       | Segredo aleatório longo (ex.: `openssl rand -hex 32`); sem ele, a rota de cron recusa tudo                                                                                |
+| `VAPID_PUBLIC_KEY`  | Chave pública VAPID das notificações push (gere o par com `npx web-push generate-vapid-keys`)                                                                             |
+| `VAPID_PRIVATE_KEY` | Chave privada VAPID (segredo). Sem as três variáveis VAPID, o push fica desligado                                                                                         |
+| `VAPID_SUBJECT`     | Contato exigido pelos serviços de push, ex.: `mailto:contato@pauta.exemplo.com`                                                                                           |
 
 Não defina `TRUST_PROXY_HEADERS` na Vercel: lá o IP do cliente já vem de headers que a própria plataforma preenche (`VERCEL=1`). Fora da Vercel, só ligue essa variável atrás de um proxy que sobrescreva `x-real-ip`/`x-forwarded-for`.
 

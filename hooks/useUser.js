@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import useSWR from "swr";
 import { api, fetcher } from "lib/api";
+import { forgetPushOnLogout } from "lib/pwa";
 
 export const USER_KEY = "/api/v1/user";
 
@@ -37,6 +38,7 @@ export default function useUser({ redirectOnUnauthorized = true } = {}) {
     }, [isUnauthorized, redirectOnUnauthorized, router, pathname]);
 
     const logout = useCallback(async () => {
+        await forgetPushOnLogout().catch(() => {});
         try {
             await api("/api/v1/sessions", { method: "DELETE" });
         } catch {

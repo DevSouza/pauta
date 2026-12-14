@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button, RelativeTime } from "@primer/react";
 import { BellIcon } from "@primer/octicons-react";
 import UserName from "components/discussions/UserName";
+import DevicePanel from "components/notifications/DevicePanel";
 import EmptyState from "components/ui/EmptyState";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
@@ -38,6 +39,8 @@ export default function NotificationsPage() {
                     )
                 }
             />
+
+            <DevicePanel />
 
             {isLoading && <LoadingState label="Carregando notificações…" />}
             <FormError error={error || actionError} />

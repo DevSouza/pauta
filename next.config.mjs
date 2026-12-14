@@ -22,10 +22,20 @@ const nextConfig = {
     // Carregados direto do node_modules em vez de empacotados: o node-pg-migrate lê os arquivos de infra/migrations
     // em tempo de execução (import dinâmico por caminho), o @node-rs/argon2 é um binário nativo, e o pg e o
     // nodemailer usam módulos do Node que não ganham nada sendo empacotados.
-    serverExternalPackages: ["pg", "node-pg-migrate", "@node-rs/argon2", "nodemailer"],
+    serverExternalPackages: ["pg", "node-pg-migrate", "@node-rs/argon2", "nodemailer", "web-push"],
     poweredByHeader: false,
     async headers() {
-        return [{ source: "/:path*", headers: securityHeaders }];
+        return [
+            { source: "/:path*", headers: securityHeaders },
+            // Service worker (public/sw.js): sempre a versão nova, e só scripts do próprio site.
+            {
+                source: "/sw.js",
+                headers: [
+                    { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+                    { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+                ],
+            },
+        ];
     },
 };
 

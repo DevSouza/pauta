@@ -11,6 +11,8 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable
 export const metadata = {
     title: { default: "Pauta", template: "%s · Pauta" },
     description: "Toda decisão do time, registrada e com dono. Discussões em Markdown com status, pessoas atribuídas e diagramas.",
+    // App instalado no iPhone/iPad (Tela de Início): abre em tela cheia, com este nome.
+    appleWebApp: { capable: true, title: "Pauta", statusBarStyle: "default" },
 };
 
 export const viewport = {

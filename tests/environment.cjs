@@ -3,10 +3,12 @@
 //   - porta do next dev: 3100 + N
 //   - banco: pauta_test_N (criado por scripts/test.mjs se não existir)
 //   - pasta de build do Next: .next-test-N
+//   - serviço de push fake (testes de notificação push): porta 3200 + N
 //
 // Usado por scripts/test.mjs (que sobe o next dev do slot) e por jest.config.js (processo do Jest).
 
 const BASE_PORT = 3100;
+const PUSH_BASE_PORT = 3200;
 
 function getSlot(value = process.env.TEST_SLOT || "1") {
     const slot = Number.parseInt(value, 10);
@@ -42,6 +44,8 @@ function getTestEnvironment(slotValue) {
         // Links dos e-mails apontam para o servidor do slot.
         APP_URL: `http://localhost:${port}`,
         MAILPIT_URL: process.env.MAILPIT_URL || "http://localhost:8026",
+        // Serviço de push fake do Jest (tests/pushServer.js): o servidor do slot aceita mandar push para cá.
+        PUSH_TEST_ORIGIN: `http://127.0.0.1:${PUSH_BASE_PORT + slot}`,
     };
 }
 

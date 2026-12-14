@@ -1,10 +1,12 @@
 "use client";
 
 import { Button } from "@primer/react";
+import { useEffect } from "react";
 import AppHeader from "components/layout/AppHeader";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
 import useUser from "hooks/useUser";
+import { syncPush } from "lib/pwa";
 
 /**
  * Casca das páginas autenticadas. Só renderiza a página depois de confirmar a sessão (GET /api/v1/user); sem sessão,
@@ -12,6 +14,12 @@ import useUser from "hooks/useUser";
  */
 export default function AppShell({ children }) {
     const { user, isLoading, isUnauthorized, error, mutate, logout } = useUser();
+
+    // Push ativado neste aparelho: regrava a assinatura na sessão atual (ver lib/pwa.js).
+    const userId = user?.id;
+    useEffect(() => {
+        if (userId) syncPush(userId).catch(() => {});
+    }, [userId]);
 
     let content;
     if (error) {

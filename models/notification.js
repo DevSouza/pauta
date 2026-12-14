@@ -1,10 +1,11 @@
 import database from "infra/database.js";
 import { NotFoundError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
+import pushSubscription from "models/pushSubscription.js";
 import user from "models/user.js";
 
 // Notificações de menção. Cria quem passou a ser mencionado num texto (`<@id>` que não estava na versão anterior),
-// menos o próprio autor. Só aparecem para quem continua membro ativo do grupo, com a publicação ainda existindo.
+// menos o próprio autor, e manda push para os aparelhos em que a pessoa ativou. Só aparecem para quem continua membro ativo do grupo, com a publicação ainda existindo.
 
 const TOKEN_REGEX = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/g;
 const LIMIT = 50;
@@ -25,15 +26,18 @@ async function syncMentions(client, { postId, groupId, actorId, content, previou
         values: [postId, [...current]],
     });
     if (added.length > 0) {
-        await client.query({
+        const inserted = await client.query({
             text: `
                 INSERT INTO notifications (user_id, actor_id, post_id)
                 SELECT m.user_id, $1, $2 FROM memberships m
                 WHERE m.group_id = $3 AND m.user_id = ANY($4::uuid[]) AND m.left_at IS NULL AND m.suspended_at IS NULL
-                ON CONFLICT (user_id, post_id, type) DO NOTHING;
+                ON CONFLICT (user_id, post_id, type) DO NOTHING
+                RETURNING id;
             `,
             values: [actorId, postId, groupId, added],
         });
+        // O push sai depois da resposta: só o que foi de fato gravado (commit) chega aos aparelhos.
+        pushSubscription.schedule(inserted.rows.map((row) => row.id));
     }
 }
 
