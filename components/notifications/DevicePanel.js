@@ -13,23 +13,12 @@ import {
     disablePush,
     enablePush,
     getBrowserSubscription,
-    isIos,
     isPushSupported,
-    isStandalone,
     promptInstall,
+    readPushEnv,
     subscribeInstallPrompt,
+    subscribePushEnv,
 } from "lib/pwa";
-
-// Ambiente do navegador (suporte a push, iOS, app instalado, permissão). Mesmo objeto enquanto nada muda, para o
-// useSyncExternalStore; no servidor, null.
-let envCache = null;
-function readEnv() {
-    const supported = isPushSupported();
-    const next = { supported, ios: isIos(), standalone: isStandalone(), permission: supported ? Notification.permission : "default" };
-    if (!envCache || Object.keys(next).some((key) => next[key] !== envCache[key])) envCache = next;
-    return envCache;
-}
-const noopSubscribe = () => () => {};
 
 // "Neste aparelho": instalar o Pauta como app e ativar as notificações push de menção.
 export default function DevicePanel() {
@@ -37,7 +26,7 @@ export default function DevicePanel() {
     const { data } = useSWR(PUSH_KEY, fetcher);
     const canInstall = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall, () => false);
     const [permission, setPermission] = useState(null);
-    const browserEnv = useSyncExternalStore(noopSubscribe, readEnv, () => null);
+    const browserEnv = useSyncExternalStore(subscribePushEnv, readPushEnv, () => null);
     const env = browserEnv && { ...browserEnv, permission: permission ?? browserEnv.permission };
     const [enabled, setEnabled] = useState(false);
     const [busy, setBusy] = useState(false);

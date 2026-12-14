@@ -3,6 +3,7 @@
 import { Button } from "@primer/react";
 import { useEffect } from "react";
 import AppHeader from "components/layout/AppHeader";
+import PushPrompt from "components/notifications/PushPrompt";
 import FormError from "components/ui/FormError";
 import LoadingState from "components/ui/LoadingState";
 import useUser from "hooks/useUser";
@@ -41,6 +42,7 @@ export default function AppShell({ children }) {
             <main id="conteudo" className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:py-10">
                 {content}
             </main>
+            {user && <PushPrompt user={user} />}
         </div>
     );
 }
