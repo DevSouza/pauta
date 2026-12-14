@@ -101,7 +101,9 @@ function ConfirmDialogContent({ onClose, onConfirm, title, description, confirmT
                     >
                         <FormControl id={inputId}>
                             <FormControl.Label>
-                                Digite <strong className="font-mono break-all">{confirmText}</strong> para confirmar
+                                <span className="font-normal">
+                                    Digite <strong className="font-mono font-semibold break-all">{confirmText}</strong> para confirmar
+                                </span>
                             </FormControl.Label>
                             <TextInput
                                 ref={inputRef}
