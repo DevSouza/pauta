@@ -57,7 +57,7 @@ export default function DiscussionDemo() {
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[13px] text-muted">
                     <StatusPill closed={closed} />
                     <span>
-                        por <strong className="font-semibold text-fg-soft">Bruno</strong>
+                        por <strong className="font-semibold text-fg-soft">Raul</strong>
                     </span>
                     <span>
                         Atribuídos: <strong className="font-semibold text-fg-soft">Marina e Caio</strong>

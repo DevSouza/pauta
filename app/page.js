@@ -11,6 +11,7 @@ import {
     LayersIcon,
     LockIcon,
     PhoneIcon,
+    PlugIcon,
     UserQuestionIcon,
 } from "components/landing/icons";
 
@@ -21,10 +22,9 @@ const NAV = [
     { href: "#problema", label: "Problema" },
     { href: "#como-funciona", label: "Como funciona" },
     { href: "#papeis", label: "Papéis" },
-    { href: "#roadmap", label: "Roadmap" },
 ];
 
-const HERO_FACTS = ["Grupos privados", "Markdown + Mermaid", "Claro e escuro"];
+const HERO_FACTS = ["Grupos privados", "Markdown + Mermaid", "Conector MCP", "Claro e escuro"];
 
 const PAINS = [
     {
@@ -114,41 +114,15 @@ const FEATURES = [
     {
         icon: PhoneIcon,
         title: "No celular, claro ou escuro",
-        description: "Toda tela funciona bem no celular desde a primeira versão, nos temas claro e escuro.",
+        description: "Toda tela funciona bem no celular, nos temas claro e escuro.",
+    },
+    {
+        icon: PlugIcon,
+        title: "Conecte sua IA via MCP",
+        description:
+            "Ligue o Claude ou outro assistente com suporte a MCP. Ele lê e busca discussões e, se você permitir, cria, comenta e edita o que é seu. Acessos revogáveis em Conta > Conexões.",
     },
 ];
-
-const ROADMAP = [
-    {
-        title: "MVP",
-        tag: "Agora",
-        current: true,
-        items: [
-            "Cadastro com confirmação de e-mail, sessões e recuperação de senha",
-            "Grupos privados, convites por e-mail e papéis",
-            "Discussões em Markdown com Mermaid, status e pessoas atribuídas",
-            "Comentários, filtros e busca",
-            "Arquivar grupos e lixeira com restauração em 30 dias",
-        ],
-    },
-    {
-        title: "Próxima etapa",
-        tag: "Em seguida",
-        items: ["Anexos de arquivos", "Vídeos e áudios nas discussões", "Anexos também nos comentários"],
-    },
-    {
-        title: "Depois",
-        tag: "Planejado",
-        items: [
-            "Comentários em tempo real",
-            "Histórico de versões e rascunhos",
-            "Respostas em thread e menções com @",
-            "Notificações no app e por e-mail",
-        ],
-    },
-];
-
-const STACK = ["Next.js", "Primer React", "Tailwind CSS", "PostgreSQL · Neon", "node-postgres", "Resend", "Vercel"];
 
 export default function HomePage() {
     return (
@@ -160,7 +134,6 @@ export default function HomePage() {
                 <HowItWorks />
                 <Roles />
                 <Features />
-                <Roadmap />
             </main>
             <SiteFooter />
         </>
@@ -222,10 +195,6 @@ function Hero() {
             <div aria-hidden="true" className="auth-backdrop" />
             <Container className="grid gap-12 pt-10 pb-18 lg:grid-cols-[5fr_6fr] lg:items-center lg:gap-14 lg:pt-16 lg:pb-26">
                 <div className="flex min-w-0 flex-col items-start gap-6">
-                    <span className="enter chip gap-2 py-1 pr-3 pl-1" style={{ "--d": "0ms" }}>
-                        <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white">MVP</span>
-                        Primeira versão no ar
-                    </span>
                     <h1 className="enter text-4xl leading-[1.04] tracking-[-0.035em] text-balance sm:text-5xl xl:text-6xl" style={{ "--d": "60ms" }}>
                         Toda decisão do time, registrada e <span className="text-accent">com dono</span>.
                     </h1>
@@ -405,63 +374,11 @@ function Features() {
     );
 }
 
-function Roadmap() {
-    return (
-        <section id="roadmap" className="border-t border-border bg-surface-2">
-            <Container className="flex flex-col gap-10 py-20">
-                <SectionHead eyebrow="Roadmap" title="O que entra e quando" />
-                <div className="grid gap-4 lg:grid-cols-3">
-                    {ROADMAP.map((stage) => (
-                        <div
-                            key={stage.title}
-                            className={`flex flex-col gap-3.5 rounded-2xl border bg-surface p-5.5 ${
-                                stage.current ? "border-accent/55 ring-3 ring-accent/12" : "border-border"
-                            }`}
-                        >
-                            <div className="flex items-center justify-between gap-2.5">
-                                <h3 className="text-lg">{stage.title}</h3>
-                                <span
-                                    className={`rounded-full border px-2 py-1 font-mono text-[11px] font-semibold tracking-[0.06em] uppercase ${
-                                        stage.current ? "border-accent/40 text-accent" : "border-border text-muted"
-                                    }`}
-                                >
-                                    {stage.tag}
-                                </span>
-                            </div>
-                            <ul className="flex flex-col gap-2">
-                                {stage.items.map((item) => (
-                                    <li key={item} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2.5 text-[15px] text-fg-soft">
-                                        <span
-                                            aria-hidden="true"
-                                            className={`mt-[0.6em] size-1.5 justify-self-center rounded-full ${stage.current ? "bg-accent" : "bg-border-strong"}`}
-                                        />
-                                        {item}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
-                </div>
-                <ul aria-label="Tecnologias" className="flex flex-wrap gap-2">
-                    {STACK.map((tech) => (
-                        <li
-                            key={tech}
-                            className="rounded-full border border-border bg-surface px-3 py-1.5 font-mono text-[13px] font-medium text-fg-soft"
-                        >
-                            {tech}
-                        </li>
-                    ))}
-                </ul>
-            </Container>
-        </section>
-    );
-}
-
 function SiteFooter() {
     return (
         <footer className="border-t border-border">
             <Container className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-7 text-sm text-muted">
-                <span>Pauta · primeira versão</span>
+                <span>Pauta</span>
                 <span>
                     Um projeto de{" "}
                     <a href="https://devsouza.com.br" className="font-medium text-accent underline-offset-4 hover:underline">

@@ -84,3 +84,11 @@ export const CheckIcon = (p) => (
         <path d="m5 12.5 4.5 4.5 9.5-10.5" />
     </Stroke>
 );
+
+export const PlugIcon = (p) => (
+    <Stroke {...p}>
+        <path d="M9 3v5M15 3v5" />
+        <path d="M6 8h12v3a6 6 0 0 1-12 0V8Z" />
+        <path d="M12 17v4" />
+    </Stroke>
+);
