@@ -10,8 +10,9 @@ import {
     FlowIcon,
     LayersIcon,
     LockIcon,
+    PencilIcon,
     PhoneIcon,
-    PlugIcon,
+    SearchIcon,
     UserQuestionIcon,
 } from "components/landing/icons";
 
@@ -22,9 +23,10 @@ const NAV = [
     { href: "#problema", label: "Problema" },
     { href: "#como-funciona", label: "Como funciona" },
     { href: "#papeis", label: "Papéis" },
+    { href: "#ia", label: "IA via MCP" },
 ];
 
-const HERO_FACTS = ["Grupos privados", "Markdown + Mermaid", "Conector MCP", "Claro e escuro"];
+const HERO_FACTS = ["Grupos privados", "Markdown + Mermaid", "Sua IA lê e escreve via MCP", "Claro e escuro"];
 
 const PAINS = [
     {
@@ -116,12 +118,38 @@ const FEATURES = [
         title: "No celular, claro ou escuro",
         description: "Toda tela funciona bem no celular, nos temas claro e escuro.",
     },
+];
+
+// Conector MCP (RF-IA-01/02): o que cada permissão libera, igual às ferramentas de models/mcpServer.js.
+const MCP_ACCESS = [
     {
-        icon: PlugIcon,
-        title: "Conecte sua IA via MCP",
-        description:
-            "Ligue o Claude ou outro assistente com suporte a MCP. Ele lê e busca discussões e, se você permitir, cria, comenta e edita o que é seu. Acessos revogáveis em Conta > Conexões.",
+        icon: SearchIcon,
+        title: "Leitura",
+        badge: "Sempre incluída",
+        items: [
+            "Lista seus grupos e os membros de cada um",
+            "Busca discussões por texto ou número e filtra por status",
+            "Lê o conteúdo e os comentários de cada discussão",
+        ],
+        prompt: "O que ficou decidido sobre reembolsos? Cite as discussões.",
     },
+    {
+        icon: PencilIcon,
+        title: "Escrita",
+        badge: "Só se você permitir",
+        items: [
+            "Cria discussões, já publicadas ou como rascunho para você revisar",
+            "Comenta e responde em discussões abertas",
+            "Edita apenas as discussões e os comentários que são seus",
+        ],
+        prompt: "Transforme estas notas da reunião em um rascunho de discussão no grupo Financeiro.",
+    },
+];
+
+const MCP_STEPS = [
+    { title: "Copie a URL", description: "Ela fica em Conta > Conexões." },
+    { title: "Adicione na sua IA", description: "No Claude, no Claude Code ou em outro aplicativo com suporte a servidor MCP remoto." },
+    { title: "Autorize o acesso", description: "Na tela do Pauta, você escolhe se a IA só lê ou também escreve." },
 ];
 
 export default function HomePage() {
@@ -134,6 +162,7 @@ export default function HomePage() {
                 <HowItWorks />
                 <Roles />
                 <Features />
+                <AiConnector />
             </main>
             <SiteFooter />
         </>
@@ -369,6 +398,68 @@ function Features() {
                         </div>
                     ))}
                 </div>
+            </Container>
+        </section>
+    );
+}
+
+function AiConnector() {
+    return (
+        <section id="ia" className="border-t border-border bg-surface-2">
+            <Container className="flex flex-col gap-10 py-20">
+                <SectionHead
+                    eyebrow="Conector MCP"
+                    title="Sua IA lê e escreve as discussões"
+                    description="Ligue ao Pauta o assistente que você já usa. Ele consulta o histórico de decisões e ajuda a registrar as próximas, sem copiar e colar."
+                />
+
+                <div className="grid gap-4 md:grid-cols-2">
+                    {MCP_ACCESS.map(({ icon, title, badge, items, prompt }) => (
+                        <div key={title} className="card flex flex-col gap-5 p-5.5">
+                            <div className="flex items-center gap-4">
+                                <IconTile icon={icon} />
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <h3 className="text-xl">{title}</h3>
+                                    <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[11px] font-semibold text-accent">{badge}</span>
+                                </div>
+                            </div>
+                            <ul className="flex flex-col gap-2.5 text-[15px] text-muted">
+                                {items.map((item) => (
+                                    <li key={item} className="flex gap-2.5">
+                                        <CheckIcon className="mt-1 size-3.5 shrink-0 text-accent" />
+                                        {item}
+                                    </li>
+                                ))}
+                            </ul>
+                            <figure className="mt-auto rounded-xl border border-border bg-bg px-4 py-3">
+                                <figcaption className="eyebrow">Exemplo de pedido</figcaption>
+                                <blockquote className="mt-1.5 text-sm text-fg-soft">“{prompt}”</blockquote>
+                            </figure>
+                        </div>
+                    ))}
+                </div>
+
+                <ol className="grid gap-7 md:grid-cols-3 md:gap-6">
+                    {MCP_STEPS.map((step, index) => (
+                        <li key={step.title} className="flex gap-3.5">
+                            <span className="grid size-8.5 shrink-0 place-items-center rounded-full bg-brand font-mono text-[15px] font-semibold text-white">
+                                {index + 1}
+                            </span>
+                            <div className="flex flex-col gap-1">
+                                <h3 className="text-[17px]">{step.title}</h3>
+                                <p className="text-[15px] text-muted">{step.description}</p>
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+
+                <p className="flex max-w-3xl gap-3 text-sm text-muted">
+                    <LockIcon className="size-5 shrink-0 text-accent" />
+                    <span>
+                        A IA age em seu nome, com o seu papel em cada grupo, e nunca exclui nada. O que ela ler é enviado ao serviço de IA que você
+                        escolheu. Desconecte quando quiser em Conta &gt; Conexões.
+                    </span>
+                </p>
             </Container>
         </section>
     );

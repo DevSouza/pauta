@@ -85,10 +85,16 @@ export const CheckIcon = (p) => (
     </Stroke>
 );
 
-export const PlugIcon = (p) => (
+export const SearchIcon = (p) => (
     <Stroke {...p}>
-        <path d="M9 3v5M15 3v5" />
-        <path d="M6 8h12v3a6 6 0 0 1-12 0V8Z" />
-        <path d="M12 17v4" />
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4.5 4.5" />
+    </Stroke>
+);
+
+export const PencilIcon = (p) => (
+    <Stroke {...p}>
+        <path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5 4 20Z" />
+        <path d="m13.5 7 3 3" />
     </Stroke>
 );

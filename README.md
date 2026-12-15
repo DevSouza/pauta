@@ -6,6 +6,26 @@ Plataforma para documentar discussões e decisões de equipes: discussões em Ma
 - Arquitetura, API, segurança e UI: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 - Como o MVP foi dividido entre agentes: [`docs/PLANO-DE-DESENVOLVIMENTO.md`](docs/PLANO-DE-DESENVOLVIMENTO.md).
 
+## Telas
+
+Os dados das capturas são fictícios.
+
+**Discussões do grupo**, com status, atribuídos, tags e filtros.
+
+![Lista de discussões do grupo Financeiro](docs/screenshots/discussoes.png)
+
+**Discussão** em Markdown com diagrama Mermaid, caixinhas de tarefa, menções e citação de outra discussão.
+
+![Discussão sobre o fluxo de aprovação de reembolsos](docs/screenshots/discussao.png)
+
+| Grupos                                          | Membros e papéis                                                |
+| ----------------------------------------------- | --------------------------------------------------------------- |
+| ![Lista de grupos](docs/screenshots/grupos.png) | ![Membros do grupo e seus papéis](docs/screenshots/membros.png) |
+
+| Tema escuro                                                        | No celular                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| ![Discussão no tema escuro](docs/screenshots/discussao-escura.png) | <img src="docs/screenshots/celular.png" alt="Discussão no celular" width="260"> |
+
 ## O que já funciona (MVP)
 
 - **Conta:** cadastro com confirmação de e-mail, login, sessões ativas, recuperação e troca de senha, perfil (nome, username e e-mail), exclusão de conta com reativação em até 30 dias e anonimização depois.
