@@ -127,8 +127,8 @@ const MCP_ACCESS = [
         title: "Leitura",
         badge: "Sempre incluída",
         items: [
-            "Lista seus grupos e os membros de cada um",
-            "Busca discussões por texto ou número e filtra por status",
+            "Lista seus grupos, os membros e as tags de cada um",
+            "Busca discussões por texto ou número e filtra por status e tag",
             "Lê o conteúdo e os comentários de cada discussão",
         ],
         prompt: "O que ficou decidido sobre reembolsos? Cite as discussões.",
@@ -139,6 +139,7 @@ const MCP_ACCESS = [
         badge: "Só se você permitir",
         items: [
             "Cria discussões, já publicadas ou como rascunho para você revisar",
+            "Organiza discussões com tags, datas e pessoas atribuídas",
             "Comenta e responde em discussões abertas",
             "Edita apenas as discussões e os comentários que são seus",
         ],

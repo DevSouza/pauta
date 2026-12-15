@@ -248,6 +248,10 @@ describe("ferramentas", () => {
                 "list_discussions",
                 "list_groups",
                 "list_members",
+                "list_tags",
+                "set_discussion_assignees",
+                "set_discussion_dates",
+                "set_discussion_tags",
                 "update_comment",
                 "update_discussion",
             ].sort(),
@@ -298,6 +302,81 @@ describe("ferramentas", () => {
         expect(fixed.data.content_md).toBe("Feito hoje.");
     });
 
+    test("membros, tags, datas e atribuições", async () => {
+        const { group, admin, writer, commenter, reader } = await createScenario();
+        for (const name of ["Urgente", "Financeiro"]) {
+            await call(`/api/v1/groups/${group.id}/tags`, { method: "POST", cookie: admin.cookie, body: { name, color: "red" } });
+        }
+        const { access_token: accessToken } = await connect(writer.cookie);
+
+        const members = await callTool(accessToken, "list_members", { group_id: group.id });
+        expect(members.data).toHaveLength(6);
+        const memberOf = (person) => members.data.find((item) => item.name === person.user.name);
+        expect(memberOf(reader)).toMatchObject({ role: "reader", can_be_assigned: false });
+        expect(memberOf(commenter)).toMatchObject({ role: "commenter", can_be_assigned: true });
+
+        const tags = await callTool(accessToken, "list_tags", { group_id: group.id });
+        expect(tags.data).toEqual([
+            { name: "Financeiro", color: "red" },
+            { name: "Urgente", color: "red" },
+        ]);
+
+        const created = await callTool(accessToken, "create_discussion", {
+            group_id: group.id,
+            title: "Fechamento do mês",
+            content_md: "Checklist.",
+            tags: ["urgente"],
+            assignees: [`@${memberOf(commenter).username}`],
+            start_date: "2026-12-01",
+            end_date: "2026-12-20",
+        });
+        expect(created.data).toMatchObject({
+            tags: ["Urgente"],
+            assignees: [{ username: memberOf(commenter).username, name: commenter.user.name }],
+            start_date: "2026-12-01",
+            end_date: "2026-12-20",
+        });
+        const discussionId = created.data.id;
+
+        const retagged = await callTool(accessToken, "set_discussion_tags", { discussion_id: discussionId, tags: ["Financeiro", "Urgente"] });
+        expect(retagged.data.tags).toEqual(["Financeiro", "Urgente"]);
+        expect((await callTool(accessToken, "set_discussion_tags", { discussion_id: discussionId, tags: ["inexistente"] })).isError).toBe(true);
+
+        const filtered = await callTool(accessToken, "list_discussions", { group_id: group.id, tag: "financeiro" });
+        expect(filtered.data.discussions.map((item) => item.id)).toEqual([discussionId]);
+
+        const dated = await callTool(accessToken, "set_discussion_dates", { discussion_id: discussionId, start_date: null, end_date: "2026-12-31" });
+        expect(dated.data).toMatchObject({ start_date: null, end_date: "2026-12-31" });
+        const backwards = await callTool(accessToken, "set_discussion_dates", {
+            discussion_id: discussionId,
+            start_date: "2026-12-31",
+            end_date: "2026-12-01",
+        });
+        expect(backwards.isError).toBe(true);
+
+        const readerAssigned = await callTool(accessToken, "set_discussion_assignees", {
+            discussion_id: discussionId,
+            assignees: [memberOf(reader).username],
+        });
+        expect(readerAssigned.isError).toBe(true);
+        const cleared = await callTool(accessToken, "set_discussion_assignees", { discussion_id: discussionId, assignees: [] });
+        expect(cleared.data.assignees).toEqual([]);
+    });
+
+    test("só quem organiza no site organiza pela conexão", async () => {
+        const { group, writer, commenter } = await createScenario();
+        const theirs = await createDiscussion(group.id, writer.cookie);
+        const { access_token: accessToken } = await connect(commenter.cookie);
+
+        for (const [name, args] of [
+            ["set_discussion_tags", { discussion_id: theirs.id, tags: [] }],
+            ["set_discussion_dates", { discussion_id: theirs.id, start_date: null, end_date: "2026-12-31" }],
+            ["set_discussion_assignees", { discussion_id: theirs.id, assignees: [] }],
+        ]) {
+            expect((await callTool(accessToken, name, args)).isError).toBe(true);
+        }
+    });
+
     test("Administrador não edita discussão de outra pessoa pela conexão", async () => {
         const { group, admin, writer } = await createScenario();
         const theirs = await createDiscussion(group.id, writer.cookie);
@@ -319,6 +398,7 @@ describe("ferramentas", () => {
         for (const [name, args] of [
             ["list_discussions", { group_id: group.id }],
             ["list_members", { group_id: group.id }],
+            ["list_tags", { group_id: group.id }],
             ["get_discussion", { discussion_id: theirs.id }],
             ["add_comment", { discussion_id: theirs.id, content_md: "oi" }],
         ]) {

@@ -5,9 +5,12 @@ import { ForbiddenError, NotFoundError, ServiceError, TooManyRequestsError, Vali
 import comment from "models/comment.js";
 import discussion from "models/discussion.js";
 import group from "models/group.js";
+import membership from "models/membership.js";
+import tag from "models/tag.js";
 
 // Ferramentas do conector MCP. Cada uma chama os models em nome do usuário da conexão, então valem as mesmas
-// permissões do site. Não há exclusão; a IA só edita o que é do próprio usuário (mesmo que ele seja Administrador).
+// permissões do site. Não há exclusão; a IA só edita o texto do que é do próprio usuário (mesmo que ele seja
+// Administrador). Tags, datas e atribuições seguem a regra do site: Administrador, autor (Escritor+) ou atribuído.
 
 const INSTRUCTIONS = `Pauta is where teams record discussions and decisions, organized in private groups. You act as the connected user, limited by their role in each group.
 Content is Markdown (Mermaid supported). Mention someone with @username and cite a discussion of the same group with #number; a mention notifies that person, so only mention when the user wants to.
@@ -18,6 +21,37 @@ const EXPOSED_ERRORS = [ValidationError, ForbiddenError, NotFoundError, TooManyR
 const COMMENTS_PER_PAGE = 100;
 
 const id = () => z.string().describe("UUID");
+const date = () => z.string().nullable().describe("YYYY-MM-DD, or null to clear");
+const tagNames = () => z.array(z.string()).describe("Tag names, as list_tags returns them");
+const usernames = () => z.array(z.string()).describe("Usernames, as list_members returns them (with or without @)");
+
+// A IA fala em nomes de tag e @username; os models, em ids. Nome que não existe vira erro com as opções válidas.
+async function tagIdsByName(userId, groupId, names) {
+    if (!names) return undefined;
+    const tags = await tag.listByGroup(userId, groupId);
+    const byName = new Map(tags.map((item) => [item.name.toLowerCase(), item.id]));
+    const key = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
+    const missing = names.filter((name) => !byName.has(key(name)));
+    if (missing.length > 0) {
+        throw new ValidationError({
+            message: `Tag inexistente no grupo: ${missing.join(", ")}.`,
+            action: tags.length > 0 ? `Tags do grupo: ${tags.map((item) => item.name).join(", ")}.` : "O grupo não tem tags.",
+        });
+    }
+    return names.map((name) => byName.get(key(name)));
+}
+
+async function userIdsByUsername(userId, groupId, names) {
+    if (!names) return undefined;
+    const members = await membership.list(userId, groupId);
+    const byUsername = new Map(members.filter((item) => item.user.username).map((item) => [item.user.username.toLowerCase(), item.user.id]));
+    const key = (name) => name.trim().replace(/^@/, "").toLowerCase();
+    const missing = names.filter((name) => !byUsername.has(key(name)));
+    if (missing.length > 0) {
+        throw new ValidationError({ message: `Não é membro do grupo: ${missing.join(", ")}.`, action: "Confira os usernames com list_members." });
+    }
+    return names.map((name) => byUsername.get(key(name)));
+}
 
 function discussionUrl(item) {
     return email.appUrl(`/grupos/${item.group_id}/discussoes/${item.id}`);
@@ -115,14 +149,31 @@ function create({ userId, canWrite }) {
         "list_members",
         {
             title: "List members",
-            description: "Members of a group who can comment (to get the @username used in mentions).",
+            description:
+                "Active members of a group with their role (admin, writer, commenter or reader): the @username used in mentions and assignments. Readers cannot be assigned.",
             inputSchema: z.object({ group_id: id() }),
             annotations: readOnly,
         },
         tool(async ({ group_id }) => {
-            const members = await discussion.listEligibleAssignees(userId, group_id);
-            return members.map((member) => ({ ...person(member.user), role: member.role }));
+            const members = await membership.list(userId, group_id);
+            return members.map((member) => ({
+                ...person(member.user),
+                role: member.role,
+                can_be_assigned: member.role !== "reader" && !member.user.deactivated,
+                joined_at: member.joined_at,
+            }));
         }),
+    );
+
+    server.registerTool(
+        "list_tags",
+        {
+            title: "List tags",
+            description: "Tags of a group, used to classify its discussions. Only group admins create tags, on the site.",
+            inputSchema: z.object({ group_id: id() }),
+            annotations: readOnly,
+        },
+        tool(async ({ group_id }) => (await tag.listByGroup(userId, group_id)).map(({ name, color }) => ({ name, color }))),
     );
 
     server.registerTool(
@@ -136,12 +187,15 @@ function create({ userId, canWrite }) {
                 status: z.enum(["all", "open", "closed", "draft"]).optional(),
                 assigned_to_me: z.boolean().optional(),
                 authored_by_me: z.boolean().optional(),
+                tag: z.string().optional().describe("Tag name: only discussions with this tag"),
                 page: z.number().int().min(1).optional(),
             }),
             annotations: readOnly,
         },
         tool(async (input) => {
+            const [tagId] = (await tagIdsByName(userId, input.group_id, input.tag ? [input.tag] : undefined)) ?? [];
             const result = await discussion.listByGroup(userId, input.group_id, {
+                tag: tagId,
                 q: input.query,
                 status: input.status,
                 assignee: input.assigned_to_me ? "me" : undefined,
@@ -188,10 +242,26 @@ function create({ userId, canWrite }) {
                 title: z.string().describe(`Up to ${discussion.TITLE_MAX_LENGTH} characters`),
                 content_md: z.string().describe("Markdown"),
                 draft: z.boolean().optional(),
+                tags: tagNames().optional(),
+                assignees: usernames().optional(),
+                start_date: date().optional(),
+                end_date: date().optional(),
             }),
             annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         },
-        tool(async ({ group_id, title, content_md, draft }) => detail(await discussion.create(userId, group_id, { title, content_md, draft }))),
+        tool(async ({ group_id, title, content_md, draft, tags, assignees, start_date, end_date }) =>
+            detail(
+                await discussion.create(userId, group_id, {
+                    title,
+                    content_md,
+                    draft,
+                    tag_ids: await tagIdsByName(userId, group_id, tags),
+                    assignee_ids: await userIdsByUsername(userId, group_id, assignees),
+                    start_date,
+                    end_date,
+                }),
+            ),
+        ),
     );
 
     server.registerTool(
@@ -212,6 +282,51 @@ function create({ userId, canWrite }) {
             const current = await discussion.findOneForViewer(userId, discussion_id);
             assertOwn(current.author, userId, "discussões");
             return detail(await discussion.update(userId, discussion_id, { title, content_md, base_revision }));
+        }),
+    );
+
+    // Organizar (tags, datas, atribuições): como no site, com a discussão aberta, pelo Administrador do grupo, pelo autor
+    // (Escritor+) ou por quem está atribuído. A lista enviada é a completa e substitui a anterior.
+    const organize = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    const groupOf = async (discussionId) => (await discussion.findOneForViewer(userId, discussionId)).group_id;
+    const whoCan = "Allowed for group admins, the author and assignees.";
+
+    server.registerTool(
+        "set_discussion_tags",
+        {
+            title: "Set tags",
+            description: `Replaces the tags of an open discussion with the given list (empty removes all). ${whoCan}`,
+            inputSchema: z.object({ discussion_id: id(), tags: tagNames() }),
+            annotations: organize,
+        },
+        tool(async ({ discussion_id, tags }) => {
+            const tagIds = await tagIdsByName(userId, await groupOf(discussion_id), tags);
+            return summary(await discussion.setTags(userId, discussion_id, tagIds));
+        }),
+    );
+
+    server.registerTool(
+        "set_discussion_dates",
+        {
+            title: "Set dates",
+            description: `Sets the start and end dates of an open discussion; both are replaced (null clears). ${whoCan}`,
+            inputSchema: z.object({ discussion_id: id(), start_date: date(), end_date: date() }),
+            annotations: organize,
+        },
+        tool(async ({ discussion_id, start_date, end_date }) => summary(await discussion.setDates(userId, discussion_id, { start_date, end_date }))),
+    );
+
+    server.registerTool(
+        "set_discussion_assignees",
+        {
+            title: "Assign people",
+            description: `Replaces who is assigned to an open discussion with the given list (empty removes all). Readers cannot be assigned. ${whoCan}`,
+            inputSchema: z.object({ discussion_id: id(), assignees: usernames() }),
+            annotations: organize,
+        },
+        tool(async ({ discussion_id, assignees }) => {
+            const userIds = await userIdsByUsername(userId, await groupOf(discussion_id), assignees);
+            return summary(await discussion.setAssignees(userId, discussion_id, userIds));
         }),
     );
 
