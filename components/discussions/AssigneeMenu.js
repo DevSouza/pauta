@@ -70,8 +70,11 @@ export function AssigneeMenu({ groupId, selectedIds = [], onChange, disabled = f
                                     <ActionList.LeadingVisual>
                                         <UserAvatar user={user} size="sm" />
                                     </ActionList.LeadingVisual>
-                                    {userLabel(user)}
-                                    {user.username && <ActionList.Description>@{user.username}</ActionList.Description>}
+                                    {/* Nome numa linha e @username embaixo: lado a lado com o papel, o nome quebrava. */}
+                                    <span className="block truncate font-medium" title={userLabel(user)}>
+                                        {userLabel(user)}
+                                    </span>
+                                    {user.username && <ActionList.Description variant="block">@{user.username}</ActionList.Description>}
                                     <ActionList.TrailingVisual>
                                         <RoleLabel role={role} />
                                     </ActionList.TrailingVisual>
