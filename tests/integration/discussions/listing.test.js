@@ -102,6 +102,26 @@ describe("GET /api/v1/groups/[groupId]/discussions", () => {
         expect(await titles("100%_")).toEqual([]); // curingas do LIKE são tratados como texto
     });
 
+    test("busca também nos comentários (menos os excluídos), com a própria discussão à frente", async () => {
+        const { group, writer, commenter } = await createScenario();
+        const inComment = await createDiscussion(group.id, writer.cookie, { title: "Cartão corporativo", content_md: "Trocar de banco" });
+        const inContent = await createDiscussion(group.id, writer.cookie, { title: "Viagens", content_md: "Limite de hospedagem por diária" });
+        const deleted = await createDiscussion(group.id, writer.cookie, { title: "Fornecedores", content_md: "Lista atual" });
+
+        await createComment(inComment.id, commenter.cookie, "A hospedagem do evento entra aqui?");
+        const removed = await createComment(deleted.id, commenter.cookie, "Precisamos de um orçamento de catering");
+        expect((await call(`/api/v1/comments/${removed.id}`, { method: "DELETE", cookie: commenter.cookie })).status).toBe(204);
+        // O comentário mais novo sobe "Cartão corporativo" na ordem por atividade; na busca, quem tem no conteúdo vem antes.
+        await createComment(inComment.id, writer.cookie, "Sem relação");
+
+        const titles = async (q) => (await list(group.id, writer.cookie, `?q=${encodeURIComponent(q)}`)).body.discussions.map((item) => item.title);
+
+        expect(await titles("hospedagem")).toEqual([inContent.title, inComment.title]);
+        expect(await titles("catering")).toEqual([]);
+        const filtered = await list(group.id, writer.cookie, "?q=hospedagem&status=closed");
+        expect(filtered.body).toMatchObject({ discussions: [], pagination: { total: 0 } });
+    });
+
     test("ordena por atividade: comentário novo sobe a discussão", async () => {
         const { group, writer, commenter } = await createScenario();
         const older = await createDiscussion(group.id, writer.cookie, { title: "Mais antiga" });

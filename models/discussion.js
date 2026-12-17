@@ -386,8 +386,14 @@ async function listByGroup(viewerId, groupId, filters = {}) {
         const like = param(`%${escapeLike(q)}%`);
         const numberMatch = q.match(/^#?(\d{1,9})$/);
         const numberCondition = numberMatch ? ` OR d.number = ${param(Number(numberMatch[1]))}` : "";
-        conditions.push(`(d.search_vector @@ websearch_to_tsquery('portuguese', ${tsQuery}) OR d.title ILIKE ${like} ESCAPE '\\'${numberCondition})`);
-        rankSelect = `ts_rank(d.search_vector, websearch_to_tsquery('portuguese', ${tsQuery}))`;
+        const query = `websearch_to_tsquery('portuguese', ${tsQuery})`;
+        // Comentários não excluídos da discussão (índice posts_comment_search_idx).
+        const matchingComments = `FROM posts c WHERE c.root_id = d.id AND c.parent_id IS NOT NULL AND c.deleted_at IS NULL AND c.search_vector @@ ${query}`;
+        conditions.push(
+            `(d.search_vector @@ ${query} OR d.title ILIKE ${like} ESCAPE '\\'${numberCondition} OR EXISTS (SELECT 1 ${matchingComments}))`,
+        );
+        // Achar na própria discussão vale mais que achar só num comentário (metade do peso do melhor comentário).
+        rankSelect = `GREATEST(ts_rank(d.search_vector, ${query}), 0.5 * COALESCE((SELECT max(ts_rank(c.search_vector, ${query})) ${matchingComments}), 0))`;
     }
 
     const page = parsePositiveInt(filters.page, 1);
