@@ -36,6 +36,20 @@ describe("GET /api/v1/groups/[groupId]/discussions", () => {
         expect(asWriter.body.permissions.can_create).toBe(true);
     });
 
+    test("resume as tarefas do conteúdo, sem contar as dos comentários", async () => {
+        const { group, writer, commenter } = await createScenario();
+        const withTasks = await createDiscussion(group.id, writer.cookie, {
+            title: "Com tarefas",
+            content_md: "## Passos\n- [x] Mapear\n- [ ] Definir limite\n- [ ] Comunicar\n```\n- [ ] exemplo\n```",
+        });
+        await createComment(withTasks.id, commenter.cookie, "- [ ] tarefa no comentário");
+        await createDiscussion(group.id, writer.cookie, { title: "Sem tarefas" });
+
+        const byTitle = Object.fromEntries((await list(group.id, writer.cookie)).body.discussions.map((item) => [item.title, item]));
+        expect(byTitle["Com tarefas"].tasks).toEqual({ total: 3, done: 1 });
+        expect(byTitle["Sem tarefas"].tasks).toEqual({ total: 0, done: 0 });
+    });
+
     test("quem não é membro recebe 404; sem sessão 401", async () => {
         const { group, outsider } = await createScenario();
         expect((await list(group.id, outsider.cookie)).status).toBe(404);

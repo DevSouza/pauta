@@ -2,12 +2,39 @@
 
 import Link from "next/link";
 import { RelativeTime } from "@primer/react";
-import { CalendarIcon } from "@primer/octicons-react";
+import { CalendarIcon, TasklistIcon } from "@primer/octicons-react";
 import StatusLabel from "components/ui/StatusLabel";
 import UserName from "components/discussions/UserName";
 import { AssigneeAvatars } from "components/discussions/AssigneeMenu";
 import { TagList } from "components/tags/TagLabel";
 import { formatPeriod } from "lib/dates";
+
+// "3/5" tarefas concluídas, com uma barrinha de progresso. Some quando a discussão não tem tarefas.
+function TaskProgress({ tasks }) {
+    if (!tasks?.total) return null;
+    const { total, done } = tasks;
+    const complete = done === total;
+    const label = `${done} de ${total} ${total === 1 ? "tarefa concluída" : "tarefas concluídas"}`;
+
+    return (
+        <>
+            <span aria-hidden="true">·</span>
+            <span className={`inline-flex items-center gap-1.5 ${complete ? "text-emerald-700 dark:text-emerald-400" : ""}`} title={label}>
+                <TasklistIcon size={14} />
+                <span className="sr-only">{label}</span>
+                <span aria-hidden="true" className="font-mono">
+                    {done}/{total}
+                </span>
+                <span aria-hidden="true" className="h-1.5 w-12 overflow-hidden rounded-full bg-fg/10">
+                    <span
+                        className={`block h-full rounded-full ${complete ? "bg-emerald-600 dark:bg-emerald-400" : "bg-accent"}`}
+                        style={{ width: `${(done / total) * 100}%` }}
+                    />
+                </span>
+            </span>
+        </>
+    );
+}
 
 // Uma linha da lista de discussões do grupo (resumo da API: sem o conteúdo).
 export default function DiscussionListItem({ groupId, discussion }) {
@@ -32,6 +59,7 @@ export default function DiscussionListItem({ groupId, discussion }) {
                     <span>
                         atualizada <RelativeTime date={new Date(discussion.updated_at)} lang="pt-BR" />
                     </span>
+                    <TaskProgress tasks={discussion.tasks} />
                 </p>
                 {(discussion.tags.length > 0 || discussion.start_date || discussion.end_date) && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted">

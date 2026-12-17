@@ -1,6 +1,7 @@
 import database from "infra/database.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "infra/errors.js";
 import { isUuid } from "infra/validation.js";
+import { countTasks } from "lib/markdownText.js";
 import authorization, { ROLES } from "models/authorization.js";
 import mention from "models/mention.js";
 import notification from "models/notification.js";
@@ -172,6 +173,8 @@ function toSummaryJSON(row) {
         author: pickUser(row, "author_user"),
         assignees: (row.assignees_json ?? []).map((assignee) => user.toPublicJSON(assignee)),
         comments_count: row.comments_count,
+        // Caixinhas "- [ ]" e "- [x]" do conteúdo da discussão (os comentários não contam).
+        tasks: countTasks(row.content_md ?? ""),
         tags: row.tags_json ?? [],
         start_date: row.start_date,
         end_date: row.end_date,

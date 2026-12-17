@@ -6,6 +6,7 @@ import {
     neutralizeEscapes,
     replaceOutsideCode,
     toggleTask,
+    countTasks,
 } from "lib/markdownText";
 
 const mentions = (text) => [...text.matchAll(MENTION_REGEX)].map((match) => match[1]);
@@ -69,5 +70,22 @@ describe("toggleTask", () => {
         expect(toggleTask(text, 1, true)).toBeNull();
         expect(toggleTask(text, 5, true)).toBeNull();
         expect(toggleTask(text, 99, true)).toBeNull();
+    });
+});
+
+describe("contagem de tarefas", () => {
+    test("conta caixinhas abertas e marcadas em qualquer tipo de lista", () => {
+        const text = "- [ ] a\n- [x] b\n* [X] c\n1. [ ] d\n  + [ ] sub\n> - [x] citada";
+        expect(countTasks(text)).toEqual({ total: 6, done: 3 });
+    });
+
+    test("ignora blocos de código, texto comum e caixinha sem espaço depois", () => {
+        const text = "```\n- [ ] no código\n```\n~~~md\n- [x] também\n~~~\n[ ] solto\n- [ ]sem espaço\n- [] errada\n- [ ] vale";
+        expect(countTasks(text)).toEqual({ total: 1, done: 0 });
+    });
+
+    test("texto sem tarefas", () => {
+        expect(countTasks("")).toEqual({ total: 0, done: 0 });
+        expect(countTasks("- item\n1. outro")).toEqual({ total: 0, done: 0 });
     });
 });
