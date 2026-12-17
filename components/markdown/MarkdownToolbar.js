@@ -48,10 +48,16 @@ export function useIsMac() {
 // a formatação); se o navegador não suportar, troca o valor via onChange e reposiciona a seleção.
 export function runFormatAction(textarea, action, onChange) {
     if (!textarea) return;
+    runEdit(textarea, applyFormat(action, textareaState(textarea)), onChange);
+}
 
-    const state = { value: textarea.value, selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd };
-    const edit = applyFormat(action, state);
-    const expected = applyEdit(state.value, edit);
+export function textareaState(textarea) {
+    return { value: textarea.value, selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd };
+}
+
+// Aplica uma edição de markdownFormatting ({ start, end, text, selectionStart, selectionEnd }) ao textarea.
+export function runEdit(textarea, edit, onChange) {
+    const expected = applyEdit(textarea.value, edit);
 
     textarea.focus();
     textarea.setSelectionRange(edit.start, edit.end);

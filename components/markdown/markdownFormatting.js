@@ -158,6 +158,47 @@ export function applyFormat(action, state) {
     return formatter(state);
 }
 
+// Item de lista para o Enter continuar: indentação, marcador (tarefa, item ou numerado) e o resto da linha.
+const CONTINUABLE_ITEM = /^(\s*)(?:([-*+]) \[[ xX]\] |([-*+]) |(\d+)([.)]) )/;
+
+// Cursor dentro de um bloco de código (```), onde "- " e "1. " são texto e não lista.
+function insideCodeBlock(value, position) {
+    const fences = value.slice(0, position).match(/^\s*(```|~~~)/gm);
+    return fences ? fences.length % 2 === 1 : false;
+}
+
+// Enter numa linha de lista: abre o próximo item com o mesmo marcador ("- [ ] " para tarefa, número seguinte para
+// lista numerada) e leva o texto depois do cursor para ele. Num item vazio, apaga o marcador e encerra a lista.
+// Devolve null quando o Enter deve ser o comum (sem lista, seleção, cursor no marcador, bloco de código).
+export function continueList({ value, selectionStart: s, selectionEnd: e }) {
+    if (s !== e || insideCodeBlock(value, s)) return null;
+
+    const lineStart = value.lastIndexOf("\n", s - 1) + 1;
+    let lineEnd = value.indexOf("\n", s);
+    if (lineEnd === -1) lineEnd = value.length;
+    const line = value.slice(lineStart, lineEnd);
+
+    const match = line.match(CONTINUABLE_ITEM);
+    if (!match || s - lineStart < match[0].length) return null;
+
+    const [marker, indent, taskBullet, bullet, number, delimiter] = match;
+
+    if (line.slice(marker.length).trim() === "") {
+        return { start: lineStart, end: lineEnd, text: "", selectionStart: lineStart, selectionEnd: lineStart };
+    }
+
+    let next;
+    if (taskBullet) next = `${taskBullet} [ ] `;
+    else if (bullet) next = `${bullet} `;
+    else next = `${Number(number) + 1}${delimiter} `;
+
+    // Espaços logo depois do cursor não vão para o começo do novo item.
+    const end = s + value.slice(s, lineEnd).match(/^[ \t]*/)[0].length;
+    const text = `\n${indent}${next}`;
+    const caret = s + text.length;
+    return { start: s, end, text, selectionStart: caret, selectionEnd: caret };
+}
+
 // Aplica a edição a uma string (usado nos testes e como alternativa quando o navegador não suporta insertText).
 export function applyEdit(value, edit) {
     return value.slice(0, edit.start) + edit.text + value.slice(edit.end);

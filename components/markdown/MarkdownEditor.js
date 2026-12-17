@@ -3,7 +3,8 @@
 import { FormControl, Textarea } from "@primer/react";
 import { useParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
-import MarkdownToolbar, { runFormatAction, shortcutAction, useIsMac } from "components/markdown/MarkdownToolbar";
+import MarkdownToolbar, { runEdit, runFormatAction, shortcutAction, textareaState, useIsMac } from "components/markdown/MarkdownToolbar";
+import { continueList } from "components/markdown/markdownFormatting";
 import MarkdownView from "components/markdown/MarkdownView";
 import SuggestionList from "components/markdown/SuggestionList";
 import { useAutocomplete } from "components/markdown/useAutocomplete";
@@ -31,7 +32,8 @@ function previewLinks(value, saved, picked) {
 /**
  * Editor de Markdown com abas Escrever / Visualizar (a visualização renderiza Mermaid) e barra de formatação
  * (título, negrito, itálico, citação, código, link, listas, diagrama Mermaid) com atalhos de teclado — ver
- * MarkdownToolbar. Componente controlado.
+ * MarkdownToolbar. Enter numa lista (item, numerada ou tarefa) abre o próximo item; num item vazio, encerra a lista.
+ * Componente controlado.
  *
  *   <MarkdownEditor
  *       label="Conteúdo"
@@ -104,6 +106,16 @@ export default function MarkdownEditor({
             event.preventDefault();
             onSubmitShortcut();
             return;
+        }
+
+        // Enter numa lista continua a lista (Shift+Enter quebra a linha sem marcador).
+        if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
+            const edit = continueList(textareaState(event.currentTarget));
+            if (edit) {
+                event.preventDefault();
+                runEdit(event.currentTarget, edit, onChange);
+                return;
+            }
         }
 
         const action = shortcutAction(event, isMac);

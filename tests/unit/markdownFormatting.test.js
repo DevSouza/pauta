@@ -1,4 +1,4 @@
-import { applyEdit, applyFormat } from "components/markdown/markdownFormatting";
+import { applyEdit, applyFormat, continueList } from "components/markdown/markdownFormatting";
 import { hintFor, shortcutAction, TOOLBAR_GROUPS } from "components/markdown/markdownShortcuts";
 
 // Monta o estado a partir de um texto com a seleção marcada por "|": "a|b|c" seleciona "b"; "a|c" é só o cursor.
@@ -91,6 +91,48 @@ describe("prefixos de linha", () => {
     test("só altera as linhas tocadas pela seleção", () => {
         expect(format("bulletList", "fora\n|dentro|\nfora")).toBe("fora\n|- dentro|\nfora");
         expect(format("quote", "fora\n|a\nb\n|fora")).toBe("fora\n|> a\n> b|\nfora");
+    });
+});
+
+// Enter no estado marcado: devolve o resultado marcado, ou null quando o Enter deve ser o comum.
+function enter(marked) {
+    const state = stateOf(marked);
+    const edit = continueList(state);
+    if (!edit) return null;
+    const value = applyEdit(state.value, edit);
+    return `${value.slice(0, edit.selectionStart)}|${value.slice(edit.selectionStart)}`;
+}
+
+describe("Enter continua a lista", () => {
+    test("repete o marcador de item e de tarefa", () => {
+        expect(enter("- um|")).toBe("- um\n- |");
+        expect(enter("* um|")).toBe("* um\n* |");
+        expect(enter("- [ ] comprar pão|")).toBe("- [ ] comprar pão\n- [ ] |");
+        expect(enter("- [x] feito|")).toBe("- [x] feito\n- [ ] |");
+    });
+
+    test("numera o próximo item", () => {
+        expect(enter("1. um|")).toBe("1. um\n2. |");
+        expect(enter("9) nove|")).toBe("9) nove\n10) |");
+    });
+
+    test("mantém a indentação e leva o texto depois do cursor", () => {
+        expect(enter("- a\n  - b|\nfim")).toBe("- a\n  - b\n  - |\nfim");
+        expect(enter("- um| dois")).toBe("- um\n- |dois");
+    });
+
+    test("item vazio encerra a lista", () => {
+        expect(enter("- um\n- |")).toBe("- um\n|");
+        expect(enter("- um\n- [ ] |")).toBe("- um\n|");
+        expect(enter("1. um\n2. |\nfim")).toBe("1. um\n|\nfim");
+    });
+
+    test("Enter comum fora de lista, com seleção, no marcador ou em bloco de código", () => {
+        expect(enter("texto|")).toBeNull();
+        expect(enter("- |um|")).toBeNull();
+        expect(enter("|- um")).toBeNull();
+        expect(enter("```\n- um|")).toBeNull();
+        expect(enter("```\ncódigo\n```\n- um|")).toBe("```\ncódigo\n```\n- um\n- |");
     });
 });
 
