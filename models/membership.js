@@ -82,6 +82,14 @@ async function clearAssignments(client, groupId, userId) {
         text: "DELETE FROM post_assignees pa USING posts p WHERE pa.post_id = p.id AND p.group_id = $1 AND pa.user_id = $2;",
         values: [groupId, userId],
     });
+    // O aviso de atribuição ainda não lido perde o sentido.
+    await client.query({
+        text: `
+            DELETE FROM notifications n USING posts p
+            WHERE n.post_id = p.id AND p.group_id = $1 AND n.user_id = $2 AND n.type = 'assigned' AND n.read_at IS NULL;
+        `,
+        values: [groupId, userId],
+    });
 }
 
 async function changeRole(currentUserId, groupId, targetUserId, newRole) {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BellIcon, BellSlashIcon, DesktopDownloadIcon } from "@primer/octicons-react";
 import { Button } from "@primer/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -20,7 +21,7 @@ import {
     subscribePushEnv,
 } from "lib/pwa";
 
-// "Neste aparelho": instalar o Pauta como app e ativar as notificações push de menção.
+// "Neste aparelho": instalar o Pauta como app e ativar as notificações push (os tipos vêm das preferências da conta).
 export default function DevicePanel() {
     const { user } = useUser();
     const { data } = useSWR(PUSH_KEY, fetcher);
@@ -92,7 +93,7 @@ export default function DevicePanel() {
                 <p className="text-sm text-muted">
                     {pushOff
                         ? "Instale o Pauta para abrir direto, como um app."
-                        : "Instale o Pauta e receba um aviso quando alguém mencionar você, mesmo com o app fechado."}
+                        : "Instale o Pauta e receba os avisos neste aparelho, mesmo com o app fechado."}
                 </p>
             </header>
 
@@ -118,7 +119,15 @@ export default function DevicePanel() {
                     )}
                 </div>
             )}
-            {enabled && <p className="text-[13px] text-muted">Você recebe aqui um aviso a cada menção nova.</p>}
+            {enabled && (
+                <p className="text-[13px] text-muted">
+                    Você recebe aqui os avisos com push ligado em{" "}
+                    <Link href="/conta/notificacoes" className="font-medium text-accent">
+                        Minha conta → Notificações
+                    </Link>
+                    .
+                </p>
+            )}
         </section>
     );
 }

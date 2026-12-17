@@ -480,6 +480,14 @@ async function listEligibleAssignees(viewerId, groupId) {
 
 // ---------- Escrita ----------
 
+// Avisos de uma discussão que acabou de ser publicada (criada aberta ou rascunho publicado): menções, atribuições e,
+// para o resto do grupo, a discussão nova. Nessa ordem: quem já recebeu um aviso dela não recebe o de discussão nova.
+async function notifyPublished(client, { postId, groupId, actorId, content, assigneeIds }) {
+    await notification.syncMentions(client, { postId, groupId, actorId, content });
+    await notification.syncAssignments(client, { postId, groupId, actorId, added: assigneeIds });
+    await notification.notifyNewDiscussion(client, { postId, groupId, actorId });
+}
+
 async function create(viewerId, groupId, input = {}) {
     const { group } = await authorization.requireGroupAccess(viewerId, groupId, { minRole: ROLES.WRITER });
     const title = validateTitle(input.title);
@@ -528,7 +536,7 @@ async function create(viewerId, groupId, input = {}) {
         }
         await postReference.sync(client, { postId: discussionId, groupId: group.id, content });
         if (status !== DRAFT) {
-            await notification.syncMentions(client, { postId: discussionId, groupId: group.id, actorId: viewerId, content });
+            await notifyPublished(client, { postId: discussionId, groupId: group.id, actorId: viewerId, content, assigneeIds });
         }
         await tag.setForPost(client, { groupId: group.id, postId: discussionId, tagIds });
         return discussionId;
@@ -675,6 +683,17 @@ async function setAssignees(viewerId, discussionId, rawAssigneeIds) {
             });
         }
         await client.query({ text: "UPDATE posts SET updated_at = now() WHERE id = $1 AND parent_id IS NULL;", values: [row.id] });
+        // Rascunho só avisa ao ser publicado.
+        if (row.status !== DRAFT) {
+            const previous = row.assignee_ids ?? [];
+            await notification.syncAssignments(client, {
+                postId: row.id,
+                groupId: group.id,
+                actorId: viewerId,
+                added: assigneeIds.filter((id) => !previous.includes(id)),
+                removed: previous.filter((id) => !assigneeIds.includes(id)),
+            });
+        }
     });
 
     return findOneForViewer(viewerId, row.id);
@@ -749,7 +768,7 @@ async function publish(viewerId, discussionId) {
 
         await client.query({ text: "DELETE FROM post_revisions WHERE post_id = $1;", values: [row.id] });
         await postRevision.record(client, { postId: row.id, editorId: viewerId, title, contentMd: content });
-        await notification.syncMentions(client, { postId: row.id, groupId: group.id, actorId: viewerId, content });
+        await notifyPublished(client, { postId: row.id, groupId: group.id, actorId: viewerId, content, assigneeIds: row.assignee_ids ?? [] });
     });
 
     return findOneForViewer(viewerId, row.id);

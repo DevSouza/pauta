@@ -2,6 +2,7 @@ import { after } from "next/server";
 import database from "infra/database.js";
 import { ValidationError } from "infra/errors.js";
 import webPush from "infra/webPush.js";
+import { wantsPushSql } from "models/notificationTypes.js";
 import user from "models/user.js";
 
 // Notificações push (Web Push) nos aparelhos em que a pessoa ativou. Cada assinatura pertence à sessão que a criou
@@ -62,11 +63,11 @@ async function unsubscribe(userId, body) {
 }
 
 // Para cada notificação: os dados do aviso e os aparelhos de quem recebe. Só o que ainda está visível (mesma regra de
-// models/notification.js) e só sessões válidas. Lido depois do commit: se a transação desfez, não acha nada.
+// models/notification.js), só de quem quer push daquele tipo e só sessões válidas. Lido depois do commit: se a transação desfez, não acha nada.
 async function findDeliveries(notificationIds) {
     const result = await database.query({
         text: `
-            SELECT n.id AS notification_id, n.post_id, p.parent_id,
+            SELECT n.id AS notification_id, n.type, n.post_id, p.parent_id,
                    g.id AS group_id, g.name AS group_name, d.id AS discussion_id, d.number, d.title,
                    a.id AS actor_id, a.username, a.name, a.deleted_at, a.anonymized_at,
                    s.id AS subscription_id, s.endpoint, s.p256dh, s.auth
@@ -77,9 +78,10 @@ async function findDeliveries(notificationIds) {
             JOIN memberships m ON m.group_id = g.id AND m.user_id = n.user_id AND m.left_at IS NULL AND m.suspended_at IS NULL
             JOIN users a ON a.id = n.actor_id
             JOIN users u ON u.id = n.user_id AND u.deleted_at IS NULL
+            LEFT JOIN notification_preferences np ON np.user_id = n.user_id AND np.type = n.type
             JOIN push_subscriptions s ON s.user_id = n.user_id
             JOIN sessions ss ON ss.id = s.session_id AND ss.expires_at > now()
-            WHERE n.id = ANY($1::uuid[]) AND n.read_at IS NULL;
+            WHERE n.id = ANY($1::uuid[]) AND n.read_at IS NULL AND ${wantsPushSql()};
         `,
         values: [notificationIds],
     });
@@ -94,11 +96,16 @@ function buildPayload(row) {
         deleted_at: row.deleted_at,
         anonymized_at: row.anonymized_at,
     });
+    const discussion = `${row.title} #${row.number} · ${row.group_name}`;
+    const texts = {
+        mention: { title: `${actor.name} mencionou você`, body: `${row.parent_id ? "Em um comentário de " : ""}${discussion}` },
+        assigned: { title: `${actor.name} atribuiu você a uma discussão`, body: discussion },
+        new_discussion: { title: `Nova discussão de ${actor.name}`, body: discussion },
+    };
     return {
-        title: `${actor.name} mencionou você`,
-        body: `${row.parent_id ? "Em um comentário de " : ""}${row.title} #${row.number} · ${row.group_name}`,
+        ...texts[row.type],
         url: `/grupos/${row.group_id}/discussoes/${row.discussion_id}#post-${row.post_id}`,
-        tag: `mention-${row.post_id}`,
+        tag: `${row.type}-${row.post_id}`,
         notification_id: row.notification_id,
     };
 }

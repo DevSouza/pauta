@@ -78,7 +78,7 @@ export default function PushPrompt({ user }) {
                     <BellIcon />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <h2 className="text-[15px]">Quer ser avisado quando mencionarem você?</h2>
+                    <h2 className="text-[15px]">Quer ser avisado quando mencionarem ou atribuírem você?</h2>
                     <p className="text-sm text-muted">O aviso aparece neste aparelho, mesmo com o Pauta fechado.</p>
                 </div>
                 <IconButton icon={XIcon} variant="invisible" size="small" aria-label="Fechar" onClick={dismiss} />

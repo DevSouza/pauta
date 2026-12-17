@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button, RelativeTime } from "@primer/react";
-import { BellIcon } from "@primer/octicons-react";
+import { BellIcon, GearIcon } from "@primer/octicons-react";
 import UserName from "components/discussions/UserName";
 import DevicePanel from "components/notifications/DevicePanel";
 import EmptyState from "components/ui/EmptyState";
@@ -13,7 +13,14 @@ import PageHeader from "components/ui/PageHeader";
 import { useNotifications } from "hooks/notifications/useNotifications";
 import { api } from "lib/api";
 
-// Menções ao usuário. Abrir uma marca como lida.
+// Notificações do usuário (menções, atribuições e discussões novas). Abrir uma marca como lida.
+// O que aconteceu, depois do nome de quem fez.
+function describe(item) {
+    if (item.type === "assigned") return "atribuiu você à discussão";
+    if (item.type === "new_discussion") return "publicou uma discussão nova";
+    return `mencionou você ${item.in_comment ? "em um comentário" : "na discussão"}`;
+}
+
 export default function NotificationsPage() {
     const { data, error, isLoading, mutate } = useNotifications();
     const [actionError, setActionError] = useState(null);
@@ -32,11 +39,16 @@ export default function NotificationsPage() {
         <div className="flex flex-col gap-6">
             <PageHeader
                 title="Notificações"
-                description="Discussões e comentários em que mencionaram você."
+                description="Menções, atribuições e discussões novas nos seus grupos."
                 actions={
-                    data?.unread > 0 && (
-                        <Button onClick={() => run(() => api("/api/v1/notifications", { method: "POST" }))}>Marcar todas como lidas</Button>
-                    )
+                    <div className="flex flex-wrap gap-2">
+                        {data?.unread > 0 && (
+                            <Button onClick={() => run(() => api("/api/v1/notifications", { method: "POST" }))}>Marcar todas como lidas</Button>
+                        )}
+                        <Button as={Link} href="/conta/notificacoes" leadingVisual={GearIcon}>
+                            Preferências
+                        </Button>
+                    </div>
                 }
             />
 
@@ -46,7 +58,11 @@ export default function NotificationsPage() {
             <FormError error={error || actionError} />
 
             {data?.notifications.length === 0 && (
-                <EmptyState icon={BellIcon} title="Nenhuma notificação" description="Quando alguém mencionar você com @, aparece aqui." />
+                <EmptyState
+                    icon={BellIcon}
+                    title="Nenhuma notificação"
+                    description="Quando mencionarem você, atribuírem uma discussão a você ou publicarem uma discussão nos seus grupos, aparece aqui."
+                />
             )}
 
             {data?.notifications.length > 0 && (
@@ -56,7 +72,7 @@ export default function NotificationsPage() {
                             <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.read_at ? "" : "bg-accent"}`} />
                             <div className="flex min-w-0 flex-col gap-1">
                                 <p className="text-sm text-muted">
-                                    <UserName user={item.actor} /> mencionou você {item.in_comment ? "em um comentário" : "na discussão"}
+                                    <UserName user={item.actor} /> {describe(item)}
                                     {item.read_at ? "" : <span className="sr-only"> (não lida)</span>}
                                 </p>
                                 <Link

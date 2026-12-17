@@ -81,11 +81,13 @@ describe("notificações de menção", () => {
 
         const created = await createDiscussion(group.id, writer.cookie, { title: "Aviso", content_md: `oi @${me} e @${self}, \\@${other}` });
         expect((await inbox(writer.cookie)).unread).toBe(0);
-        expect((await inbox(reader.cookie)).unread).toBe(0);
+        // O Leitor só recebe o aviso de discussão nova: o "\@" dele não é menção.
+        expect((await inbox(reader.cookie)).notifications.map((item) => item.type)).toEqual(["new_discussion"]);
 
         let mine = await inbox(commenter.cookie);
         expect(mine.unread).toBe(1);
         expect(mine.notifications[0]).toMatchObject({
+            type: "mention",
             post_id: created.id,
             in_comment: false,
             read_at: null,
