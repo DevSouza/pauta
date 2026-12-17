@@ -389,3 +389,9 @@ body {
         color: var(--bg);
     }
 }
+
+/* Diálogos e menus do Primer são renderizados nesse contêiner (criado pelo próprio Primer, sem z-index). Sem isso,
+   ficam atrás do header fixo (z-40) e do convite de notificações (z-40). */
+#__primerPortalRoot__ {
+    z-index: 50;
+}

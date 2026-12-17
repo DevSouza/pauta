@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { ScreenFullIcon } from "@primer/octicons-react";
+import { IconButton } from "@primer/react";
+import { useEffect, useId, useRef, useState } from "react";
+import MermaidZoomDialog from "components/markdown/MermaidZoomDialog";
 import { useColorMode } from "hooks/useColorMode";
 
 // Desenha um bloco ```mermaid no navegador. A biblioteca é pesada (~1 MB), então só é baixada quando a página tem
@@ -27,6 +30,8 @@ export default function MermaidDiagram({ chart }) {
     const reactId = useId();
     const { resolvedMode } = useColorMode();
     const [state, setState] = useState({ status: "loading" });
+    const [maximized, setMaximized] = useState(false);
+    const maximizeRef = useRef(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -43,7 +48,7 @@ export default function MermaidDiagram({ chart }) {
             });
             try {
                 const { svg } = await mermaid.render(id, chart);
-                if (!cancelled) setState({ status: "ready", svg });
+                if (!cancelled) setState({ status: "ready", svg, id });
             } catch (error) {
                 // Em caso de erro, o Mermaid deixa um elemento temporário solto no <body>.
                 document.getElementById(`d${id}`)?.remove();
@@ -80,12 +85,27 @@ export default function MermaidDiagram({ chart }) {
     }
 
     return (
-        <div
-            role="img"
-            aria-label="Diagrama"
-            className="not-prose my-4 overflow-x-auto rounded-xl border border-border bg-bg p-4 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
-            // SVG produzido pelo Mermaid em securityLevel "strict" (sanitizado pelo DOMPurify interno).
-            dangerouslySetInnerHTML={{ __html: state.svg }}
-        />
+        <div className="group not-prose relative my-4">
+            <div
+                role="img"
+                aria-label="Diagrama"
+                className="overflow-x-auto rounded-xl border border-border bg-bg p-4 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"
+                onDoubleClick={() => setMaximized(true)}
+                // SVG produzido pelo Mermaid em securityLevel "strict" (sanitizado pelo DOMPurify interno).
+                dangerouslySetInnerHTML={{ __html: state.svg }}
+            />
+            {/* Aparece ao passar o mouse ou ao focar pelo teclado; em telas de toque fica sempre visível. */}
+            <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                <IconButton
+                    ref={maximizeRef}
+                    icon={ScreenFullIcon}
+                    variant="invisible"
+                    size="small"
+                    aria-label="Maximizar diagrama"
+                    onClick={() => setMaximized(true)}
+                />
+            </div>
+            {maximized && <MermaidZoomDialog svg={state.svg} svgId={state.id} returnFocusRef={maximizeRef} onClose={() => setMaximized(false)} />}
+        </div>
     );
 }
