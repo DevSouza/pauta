@@ -1,11 +1,12 @@
 "use client";
 
-import { useId } from "react";
-import { CheckIcon } from "@primer/octicons-react";
-import { CUSTOM_COLOR_REGEX, TAG_COLORS } from "lib/tagColors";
+import { IconButton } from "@primer/react";
+import { SyncIcon } from "@primer/octicons-react";
+import { CUSTOM_COLOR_REGEX, randomTagColor } from "lib/tagColors";
 
-// Cor cheia de cada amostra (a etiqueta em si usa tons diluídos, ver TagLabel).
-const SWATCHES = {
+// Cor cheia de cada chave da paleta (lib/tagColors). Tags antigas ainda usam essas chaves:
+// o seletor abre já nessa cor.
+const PALETTE_HEX = {
     gray: "#71717a",
     blue: "#3b82f6",
     green: "#10b981",
@@ -17,42 +18,25 @@ const SWATCHES = {
 };
 
 /**
- * Escolha da cor de uma tag: amostras da paleta e um seletor para qualquer outra cor ("#rrggbb").
- * São radios de verdade: dá para navegar pelo teclado com as setas.
+ * Escolha da cor de uma tag: o seletor de cor do navegador ("#rrggbb") e um botão que sorteia outra cor.
  */
 export default function ColorPicker({ value, onChange }) {
-    const name = useId();
-    const custom = CUSTOM_COLOR_REGEX.test(value);
+    const hex = CUSTOM_COLOR_REGEX.test(value) ? value : (PALETTE_HEX[value] ?? PALETTE_HEX.gray);
 
     return (
-        <fieldset className="flex flex-wrap items-center gap-2">
-            <legend className="sr-only">Cor da tag</legend>
-            <span aria-hidden="true" className="text-[13px] text-muted">
+        <div className="flex items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-muted">
                 Cor:
-            </span>
-            {Object.entries(TAG_COLORS).map(([key, label]) => (
-                <label key={key} title={label} className="cursor-pointer">
-                    <input type="radio" name={name} value={key} checked={value === key} onChange={() => onChange(key)} className="peer sr-only" />
-                    <span className="sr-only">{label}</span>
-                    <span
-                        aria-hidden="true"
-                        style={{ backgroundColor: SWATCHES[key] }}
-                        className="grid size-7 place-items-center rounded-full text-white peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
-                    >
-                        {value === key && <CheckIcon size={14} />}
-                    </span>
-                </label>
-            ))}
-            <label className="ml-1 flex cursor-pointer items-center gap-1.5 text-[13px] text-muted">
                 <input
                     type="color"
-                    aria-label="Outra cor"
-                    value={custom ? value : (SWATCHES[value] ?? SWATCHES.gray)}
+                    aria-label="Cor da tag"
+                    value={hex}
                     onChange={(event) => onChange(event.target.value)}
-                    className={`h-7 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5 ${custom ? "outline-2 outline-offset-2 outline-fg" : ""}`}
+                    className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
                 />
-                Outra cor
             </label>
-        </fieldset>
+            {/* O aria-label vira a dica (tooltip) do IconButton. */}
+            <IconButton icon={SyncIcon} size="small" aria-label="Sortear outra cor" onClick={() => onChange(randomTagColor())} />
+        </div>
     );
 }

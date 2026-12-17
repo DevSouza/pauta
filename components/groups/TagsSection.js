@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Button, TextInput } from "@primer/react";
+import { Button, IconButton, TextInput } from "@primer/react";
+import { PencilIcon, TrashIcon } from "@primer/octicons-react";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import FormError from "components/ui/FormError";
 import ColorPicker from "components/tags/ColorPicker";
 import TagLabel from "components/tags/TagLabel";
 import { useTags } from "hooks/groups/useReferences";
 import { api } from "lib/api";
+import { randomTagColor } from "lib/tagColors";
 
 // Cadastro das tags do grupo (Configurações, só Administradores).
 export default function TagsSection({ group }) {
@@ -53,13 +55,23 @@ export default function TagsSection({ group }) {
                             <>
                                 <TagLabel tag={tag} />
                                 {!readOnly && (
-                                    <span className="flex gap-2">
-                                        <Button size="small" onClick={() => setEditing(tag.id)} aria-label={`Editar tag ${tag.name}`}>
-                                            Editar
-                                        </Button>
-                                        <Button size="small" variant="danger" onClick={() => setRemoving(tag)} aria-label={`Excluir tag ${tag.name}`}>
-                                            Excluir
-                                        </Button>
+                                    <span className="flex gap-1">
+                                        {/* O aria-label vira a dica (tooltip) do IconButton. */}
+                                        <IconButton
+                                            icon={PencilIcon}
+                                            size="small"
+                                            variant="invisible"
+                                            aria-label={`Editar tag ${tag.name}`}
+                                            onClick={() => setEditing(tag.id)}
+                                        />
+                                        <IconButton
+                                            icon={TrashIcon}
+                                            size="small"
+                                            variant="invisible"
+                                            aria-label={`Excluir tag ${tag.name}`}
+                                            onClick={() => setRemoving(tag)}
+                                            className="hover:text-red-600! dark:hover:text-red-400!"
+                                        />
                                     </span>
                                 )}
                             </>
@@ -86,7 +98,8 @@ export default function TagsSection({ group }) {
 
 function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
     const [name, setName] = useState(initial?.name ?? "");
-    const [color, setColor] = useState(initial?.color ?? "blue");
+    // Tag nova começa com uma cor sorteada (e ganha outra a cada tag adicionada); a edição mantém a cor da tag.
+    const [color, setColor] = useState(() => initial?.color ?? randomTagColor());
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
 
@@ -96,7 +109,10 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
         setError(null);
         try {
             await onSubmit({ name, color });
-            if (!initial) setName("");
+            if (!initial) {
+                setName("");
+                setColor(randomTagColor());
+            }
         } catch (submitError) {
             setError(submitError);
         } finally {
@@ -106,6 +122,7 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
 
     return (
         <form className="flex w-full flex-col gap-2" onSubmit={handleSubmit}>
+            {/* Nome, cor, prévia e botões numa linha só (quebra no celular, se não couber). */}
             <div className="flex flex-wrap items-center gap-2">
                 <TextInput
                     aria-label="Nome da tag"
@@ -114,6 +131,7 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                 />
+                <ColorPicker value={color} onChange={setColor} />
                 <TagLabel tag={{ name: name.trim() || "prévia", color }} />
                 <span className="flex gap-2">
                     <Button type="submit" variant={initial ? "primary" : "default"} loading={saving} disabled={!name.trim()}>
@@ -122,7 +140,6 @@ function TagForm({ initial, submitLabel, onSubmit, onCancel }) {
                     {onCancel && <Button onClick={onCancel}>Cancelar</Button>}
                 </span>
             </div>
-            <ColorPicker value={color} onChange={setColor} />
             <FormError error={error} />
         </form>
     );
