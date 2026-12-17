@@ -16,8 +16,8 @@ import {
     UserQuestionIcon,
 } from "components/landing/icons";
 
-// Landing page do Pauta (versão React do landing-page.html). Todo o conteúdo descreve o que está na proposta do
-// projeto -- sem números de usuários, depoimentos ou logos inventados.
+// Landing page do Pauta. Todo o conteúdo descreve o que o produto faz de verdade
+// -- sem números de usuários, depoimentos ou logos inventados.
 
 const NAV = [
     { href: "#problema", label: "Problema" },

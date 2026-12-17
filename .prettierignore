@@ -1,7 +1,6 @@
 .next
 node_modules
 package-lock.json
-landing-page.html
 .next-test-*
 .test-logs
 .jest-cache

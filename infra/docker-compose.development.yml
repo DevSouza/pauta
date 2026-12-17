@@ -7,9 +7,9 @@
 #
 # Em produção nada disto sobe: o banco é o Neon e o e-mail é o Resend.
 #
-# Nome do projeto Compose fixo: sem ele o nome viria da pasta ("infra") e colidiria com outro projeto que também tenha infra/,
-# que passaria a ser "o mesmo projeto" e teria os containers substituídos.
-# Portas diferentes fora do padrão para não colidir com outros serviços locais.
+# Nome do projeto Compose fixo: sem ele o nome viria da pasta ("infra") e colidiria com outro projeto que também tenha
+# infra/, que passaria a ser "o mesmo projeto" e teria os containers substituídos.
+# Portas fora do padrão (5435, 1026, 8026) para não colidir com outros Postgres e servidores de e-mail locais.
 name: pauta
 
 services:

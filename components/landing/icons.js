@@ -1,4 +1,4 @@
-// Ícones de traço da landing (mesmo desenho do landing-page.html). SVG puro, sem estado, para funcionar em server
+// Ícones de traço da landing. SVG puro, sem estado, para funcionar em server
 // components. Tamanho e cor vêm da className (`size-*`, `text-*`), via currentColor.
 function Stroke({ className = "size-5", strokeWidth = 1.8, children }) {
     return (
