@@ -4,7 +4,7 @@ import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import user from "models/user.js";
 
-// Grupos (sempre privados): criar, listar, editar, arquivar, lixeira e restauração (proposta.md, seção 3.3).
+// Grupos (sempre privados): criar, listar, editar, arquivar, lixeira e restauração.
 // O acesso a um grupo ativo passa por authorization.requireGroupAccess; a lixeira consulta direto (o grupo está com
 // deleted_at e não passa por aquela função).
 

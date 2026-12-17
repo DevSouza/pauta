@@ -5,7 +5,7 @@
 #   npm run services:down    remove os containers (mantém o volume do banco)
 #   npm run services:reset   remove containers E volume -- banco zerado no próximo up
 #
-# Em produção nada disto sobe: o banco é o Neon e o e-mail é o Resend (ver proposta.md, seção 6).
+# Em produção nada disto sobe: o banco é o Neon e o e-mail é o Resend.
 #
 # Nome do projeto Compose fixo: sem ele o nome viria da pasta ("infra") e colidiria com outro projeto que também tenha infra/,
 # que passaria a ser "o mesmo projeto" e teria os containers substituídos.

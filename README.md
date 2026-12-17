@@ -2,10 +2,6 @@
 
 Plataforma para documentar discussões e decisões de equipes: discussões em Markdown (com diagramas Mermaid), status aberta/fechada, responsável e grupos privados com papéis.
 
-- Especificação do produto: [`proposta.md`](proposta.md) (o que está marcado ✅ já está implementado).
-- Arquitetura, API, segurança e UI: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
-- Como o MVP foi dividido entre agentes: [`docs/PLANO-DE-DESENVOLVIMENTO.md`](docs/PLANO-DE-DESENVOLVIMENTO.md).
-
 ## Telas
 
 Os dados das capturas são fictícios.
@@ -85,7 +81,7 @@ TEST_SLOT=1 npm test -- tests/integration/account     # só uma pasta
 TEST_SLOT=2 npm run test:watch
 ```
 
-No PowerShell: `$env:TEST_SLOT=1; npm test`. `npm test` sobe a infra Docker, cria o banco do slot, sobe o `next dev` do slot e roda o Jest. O log do servidor fica em `.test-logs/next-dev-slot-N.log`. Helpers e regras dos testes: `docs/ARQUITETURA.md`, seção "Testes".
+No PowerShell: `$env:TEST_SLOT=1; npm test`. `npm test` sobe a infra Docker, cria o banco do slot, sobe o `next dev` do slot e roda o Jest. O log do servidor fica em `.test-logs/next-dev-slot-N.log`.
 
 ## Banco de dados
 
@@ -171,4 +167,4 @@ A identidade visual segue a do devsouza.com.br:
 - **Tokens semânticos** (`--bg`, `--surface`, `--surface-2`, `--border`, `--fg`, `--muted`, `--accent`, `--brand`...) definidos em `[data-color-mode="light"]` e `[data-color-mode="dark"]`. Eles alimentam as classes do Tailwind (`bg-surface`, `text-muted`...) **e** os tokens funcionais do Primer (`--bgColor-default`, `--button-primary-*`...). Um componente do Primer e uma div com Tailwind lado a lado nunca divergem de tom.
 - **Modo escuro**: a variante `dark:` do Tailwind segue o `data-color-mode` do `<html>`, o mesmo atributo que o Primer usa.
 - **Utilitários**: `card`, `card-hover`, `chip`, `btn-primary`, `btn-secondary`, `eyebrow`, `tabular` e a animação `enter`.
-- **Dentro do app**, prefira os componentes do Primer (`Button`, `TextInput`, `Dialog`...), que já usam a paleta. `btn-primary`/`btn-secondary` são para páginas públicas (landing, autenticação). Componentes compartilhados: `docs/ARQUITETURA.md`, seção "UI".
+- **Dentro do app**, prefira os componentes do Primer (`Button`, `TextInput`, `Dialog`...), que já usam a paleta. `btn-primary`/`btn-secondary` são para páginas públicas (landing, autenticação).

@@ -15,7 +15,7 @@ import postRevision from "models/postRevision.js";
 // - parent_id = id de outro comentário → resposta a ele (cadeia de respostas, sem limite de profundidade);
 // - root_id = id da discussão sempre: é por ela que o comentário herda grupo e permissões.
 //
-// Regras (proposta.md, seções 3.5 e 4):
+// Regras:
 // - Listar: qualquer membro ativo (inclusive com o grupo arquivado).
 // - Comentar e responder: Comentarista+, discussão aberta, grupo não arquivado.
 // - Editar: só o próprio autor (ainda Comentarista+), com a discussão aberta.

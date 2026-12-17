@@ -1,9 +1,6 @@
 .next
 node_modules
 package-lock.json
-# Documentos do projeto (não são código)
-proposta.md
-proposta.original.md
 landing-page.html
 .next-test-*
 .test-logs

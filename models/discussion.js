@@ -12,7 +12,7 @@ import user from "models/user.js";
 // Discussões (= publicação = tarefa): Markdown, número #N por grupo, status aberta/fechada e pessoas atribuídas (post_assignees).
 // Ficam na tabela `posts` com parent_id NULL; os comentários são as linhas com parent_id (ver models/comment.js).
 // Toda consulta de discussão filtra `parent_id IS NULL`.
-// Regras de permissão (proposta.md, seção 4):
+// Regras de permissão:
 // - Criar: Escritor+.
 // - Editar título/conteúdo: autor (ainda Escritor+) ou Administrador; nunca com a discussão fechada.
 // - Excluir (soft delete): autor (Escritor+) ou Administrador.

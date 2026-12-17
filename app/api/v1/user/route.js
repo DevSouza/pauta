@@ -4,7 +4,7 @@ import account from "models/account.js";
 import authentication from "models/authentication.js";
 import user from "models/user.js";
 
-// GET: usuário logado (formato fixo do plano). Regrava o cookie quando a sessão foi renovada.
+// GET: usuário logado. Regrava o cookie quando a sessão foi renovada.
 export const GET = controller.handle(async (request) => {
     const context = await authentication.getAuthenticatedContext(request);
     const response = NextResponse.json(user.toPrivateJSON(context.user));

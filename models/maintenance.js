@@ -6,7 +6,7 @@ import session from "models/session.js";
 // Rotinas de manutenção, rodadas uma vez por dia pelo cron da Vercel (GET /api/v1/cron/daily, ver vercel.json).
 // Todas são idempotentes: rodar duas vezes no mesmo dia não muda nada na segunda vez.
 
-// Prazo de reativação de conta e de restauração de grupo da lixeira (proposta.md: RF-PERF-06 e RF-GRP-03b).
+// Prazo de reativação de conta e de restauração de grupo da lixeira.
 export const RETENTION_DAYS = 30;
 
 // Contas desativadas há 30 dias ou mais: e-mail, username e hash da senha viram NULL (os índices únicos só valem

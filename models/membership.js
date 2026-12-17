@@ -4,7 +4,7 @@ import { isUuid } from "infra/validation.js";
 import authorization, { ROLES } from "models/authorization.js";
 import user from "models/user.js";
 
-// Membros de um grupo: listar, alterar papel, remover e sair (proposta.md, seção 3.3; plano, "Regras da fase 2").
+// Membros de um grupo: listar, alterar papel, remover e sair.
 //
 // - Só Administradores alteram papéis e removem membros (grupo não arquivado).
 // - Qualquer membro pode sair, inclusive de grupo arquivado.
@@ -76,7 +76,7 @@ async function countActiveAdmins(client, groupId) {
     return result.rows[0].count;
 }
 
-// Tira as atribuições do usuário nas discussões do grupo (plano: saiu, foi removido ou virou Leitor).
+// Tira as atribuições do usuário nas discussões do grupo (quando ele sai, é removido ou vira Leitor).
 async function clearAssignments(client, groupId, userId) {
     await client.query({
         text: "DELETE FROM post_assignees pa USING posts p WHERE pa.post_id = p.id AND p.group_id = $1 AND pa.user_id = $2;",

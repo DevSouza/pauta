@@ -8,7 +8,7 @@ import rateLimit from "models/rateLimit.js";
 import token from "models/token.js";
 import user, { normalizeEmail } from "models/user.js";
 
-// Convites por e-mail (proposta.md, seção 3.3).
+// Convites por e-mail.
 //
 // - Só Administradores convidam, cancelam e reenviam (grupo não arquivado para convidar/reenviar).
 // - Valem 7 dias. O link carrega o token; o banco guarda só o hash.

@@ -4,7 +4,7 @@ import { isUuid } from "infra/validation.js";
 import password from "models/password.js";
 
 // Usuários: validação, busca e formatos de resposta. Os fluxos da conta (cadastro, login, troca de senha,
-// desativação...) ficam em models/account.js. Dono: fase 2A.
+// desativação...) ficam em models/account.js.
 //
 // Estados de uma conta:
 // - ativa:        deleted_at IS NULL
@@ -166,7 +166,7 @@ async function findOneByLogin(login) {
     return login.includes("@") ? findOneByEmail(login) : findOneByUsername(login.trim());
 }
 
-// Formato do próprio usuário (GET /api/v1/user). Fixo pelo plano.
+// Formato do próprio usuário (GET /api/v1/user).
 function toPrivateJSON(userRow) {
     return {
         id: userRow.id,

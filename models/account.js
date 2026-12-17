@@ -12,7 +12,7 @@ import session from "models/session.js";
 import user from "models/user.js";
 
 // Fluxos da conta: cadastro, confirmação de e-mail, login (com reativação), perfil, senha, recuperação de senha e
-// desativação. Dono: fase 2A. Regras: proposta.md (3.1 e 3.2) e "Regras da fase 2" do plano.
+// desativação.
 //
 // Decisões de segurança:
 // - Cadastro, reenvio de confirmação e recuperação de senha respondem igual exista ou não o e-mail. Quem já tem
@@ -259,7 +259,7 @@ async function login({ login: loginValue, password: plainPassword, reactivate = 
 }
 
 // Volta a conta ao normal: participações não encerradas deixam de estar suspensas. Não volta a ficar atribuído
-// às discussões (regra da fase 2).
+// às discussões.
 async function reactivateAccount(userId) {
     await database.transaction(async (client) => {
         const result = await client.query({

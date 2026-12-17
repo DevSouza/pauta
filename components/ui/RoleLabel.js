@@ -2,7 +2,7 @@
 
 import { Label } from "@primer/react";
 
-// Papéis de um membro no grupo, na ordem crescente de permissão (proposta.md, seção 4). Os valores são os mesmos
+// Papéis de um membro no grupo, na ordem crescente de permissão. Os valores são os mesmos
 // guardados no banco (`memberships.role`).
 export const ROLES = ["reader", "commenter", "writer", "admin"];
 
