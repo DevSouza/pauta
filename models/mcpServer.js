@@ -69,6 +69,8 @@ function summary(item) {
         assignees: item.assignees.map(person),
         tags: item.tags.map((tag) => tag.name),
         comments_count: item.comments_count,
+        // Caixinhas "- [ ]" / "- [x]" do conteúdo (sem as dos comentários).
+        tasks: item.tasks,
         start_date: item.start_date,
         end_date: item.end_date,
         updated_at: item.updated_at,
@@ -180,7 +182,8 @@ function create({ userId, canWrite }) {
         "list_discussions",
         {
             title: "List and search discussions",
-            description: "Discussions of a group, most recently updated first. Use `query` for full-text search or a number such as #12.",
+            description:
+                "Discussions of a group, most recently updated first, each with `tasks` ({ total, done }: the content's checkboxes). Use `query` for full-text search or a number such as #12.",
             inputSchema: z.object({
                 group_id: id(),
                 query: z.string().optional(),

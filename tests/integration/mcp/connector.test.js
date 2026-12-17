@@ -285,7 +285,16 @@ describe("ferramentas", () => {
             content_md: "Novo texto.",
             base_revision: 1,
         });
-        expect(edited.data).toMatchObject({ content_md: "Novo texto.", revision: 2 });
+        expect(edited.data).toMatchObject({ content_md: "Novo texto.", revision: 2, tasks: { total: 0, done: 0 } });
+
+        const withTasks = await callTool(accessToken, "update_discussion", {
+            discussion_id: created.data.id,
+            content_md: "Novo texto.\n- [x] Falar com o banco\n- [ ] Assinar",
+            base_revision: 2,
+        });
+        expect(withTasks.data.tasks).toEqual({ total: 2, done: 1 });
+        const listed = await callTool(accessToken, "list_discussions", { group_id: group.id });
+        expect(listed.data.discussions[0].tasks).toEqual({ total: 2, done: 1 });
         const stale = await callTool(accessToken, "update_discussion", {
             discussion_id: created.data.id,
             content_md: "Por cima.",
