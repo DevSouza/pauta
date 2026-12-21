@@ -13,6 +13,8 @@ const discussion = {
     tags: [{ id: "t", name: "backend" }],
     start_date: "2026-02-01",
     end_date: null,
+    revisions_count: 3,
+    edited_at: "2026-01-02T12:00:00Z",
 };
 
 describe("discussionToMarkdown", () => {
@@ -22,6 +24,7 @@ describe("discussionToMarkdown", () => {
         expect(md).toContain("- **Status:** Aberta");
         expect(md).toContain("- **Atribuídos:** Bia (@bia)");
         expect(md).toContain("- **Tags:** backend");
+        expect(md).toMatch(/- \*\*Versão:\*\* 3 \(editada em /);
         expect(md).toContain("- **Período:** início em 01/02/2026");
         expect(md).toContain("Precisamos decidir.");
         expect(md).not.toContain("## Comentários");
