@@ -5,26 +5,11 @@ import { IconButton } from "@primer/react";
 import { useEffect, useId, useRef, useState } from "react";
 import MermaidZoomDialog from "components/markdown/MermaidZoomDialog";
 import { useColorMode } from "hooks/useColorMode";
+import { enqueue, loadMermaid } from "lib/mermaidRuntime";
 
 // Desenha um bloco ```mermaid no navegador. A biblioteca é pesada (~1 MB), então só é baixada quando a página tem
 // um diagrama (import dinâmico). `securityLevel: "strict"` impede scripts e links `javascript:` no SVG gerado
 // (o Mermaid passa o resultado pelo DOMPurify). Erro de sintaxe vira uma mensagem com o código, sem quebrar a página.
-
-let mermaidPromise;
-let renderQueue = Promise.resolve();
-
-function loadMermaid() {
-    mermaidPromise ??= import("mermaid").then((module) => module.default);
-    return mermaidPromise;
-}
-
-// `mermaid.initialize` é global: renderizar um diagrama por vez evita que dois diagramas com temas diferentes
-// (troca de tema no meio) se misturem.
-function enqueue(task) {
-    const run = renderQueue.then(task, task);
-    renderQueue = run.catch(() => {});
-    return run;
-}
 
 export default function MermaidDiagram({ chart }) {
     const reactId = useId();

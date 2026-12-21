@@ -1,4 +1,4 @@
-import { markdownToPdfDefinition } from "lib/markdownPdf";
+import { markdownToPdfDefinition } from "lib/markdown-pdf/convert";
 
 const text = (value) => ({ type: "text", value });
 const para = (...children) => ({ type: "paragraph", children });
@@ -69,5 +69,32 @@ describe("markdownToPdfDefinition", () => {
 
     test("html cru é ignorado", () => {
         expect(content({ type: "html", value: "<script>x</script>" })).toEqual([]);
+    });
+
+    test("bloco com figura vira imagem; sem figura continua como código", () => {
+        const withPicture = { type: "code", lang: "mermaid", value: "graph TD" };
+        const without = { type: "code", lang: "mermaid", value: "graph LR" };
+        const images = new Map([[withPicture, { image: "data:image/png;base64,AAAA", width: 200, height: 100 }]]);
+        const { content } = markdownToPdfDefinition(root(withPicture, without), { images });
+        expect(content[0]).toMatchObject({ image: "data:image/png;base64,AAAA", width: 200, height: 100, alignment: "center" });
+        expect(content[1].text).toBe("Diagrama Mermaid (código-fonte)");
+    });
+
+    test("a figura também vale dentro de citação e de lista", () => {
+        const inQuote = { type: "code", lang: "mermaid", value: "a" };
+        const inList = { type: "code", lang: "mermaid", value: "b" };
+        const images = new Map([
+            [inQuote, { image: "q", width: 1, height: 1 }],
+            [inList, { image: "l", width: 1, height: 1 }],
+        ]);
+        const { content } = markdownToPdfDefinition(
+            root(
+                { type: "blockquote", children: [inQuote] },
+                { type: "list", ordered: false, children: [{ type: "listItem", checked: null, children: [inList] }] },
+            ),
+            { images },
+        );
+        expect(content[0].stack[0].image).toBe("q");
+        expect(content[1].ul[0].image).toBe("l");
     });
 });
