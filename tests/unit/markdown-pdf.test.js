@@ -23,7 +23,7 @@ describe("markdownToPdfDefinition", () => {
             expect.objectContaining({ text: "negrito", bold: true }),
             expect.objectContaining({ text: "itálico", italics: true }),
             expect.objectContaining({ text: "riscado", decoration: "lineThrough" }),
-            expect.objectContaining({ text: "código", background: expect.any(String) }),
+            expect.objectContaining({ text: "\u00A0código\u00A0", background: expect.any(String) }),
         ]);
     });
 
@@ -96,5 +96,17 @@ describe("markdownToPdfDefinition", () => {
         );
         expect(content[0].stack[0].image).toBe("q");
         expect(content[1].ul[0].image).toBe("l");
+    });
+
+    test("rodapé: texto à esquerda e página à direita", () => {
+        const { footer } = markdownToPdfDefinition(root(), { footerText: "Versão 3" });
+        const [left, right] = footer(2, 5).columns;
+        expect(left).toMatchObject({ text: "Versão 3", alignment: "left" });
+        expect(right).toMatchObject({ text: "2 / 5", alignment: "right" });
+    });
+
+    test("info do documento vem junto do título", () => {
+        const { info } = markdownToPdfDefinition(root(), { title: "T", info: { author: "Ana", Versao: "3" } });
+        expect(info).toEqual({ title: "T", author: "Ana", Versao: "3" });
     });
 });

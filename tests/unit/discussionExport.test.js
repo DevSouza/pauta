@@ -1,4 +1,4 @@
-import { discussionToMarkdown, exportFileName } from "lib/discussionExport";
+import { discussionMetadata, discussionToMarkdown, exportFileName } from "lib/discussionExport";
 
 const user = (name, username) => ({ id: username, name, username });
 const discussion = {
@@ -42,6 +42,38 @@ describe("discussionToMarkdown", () => {
         expect(md).toContain("> **Ana (@ana)**");
         expect(md).toContain("> Fechado");
         expect(md).toContain("_Comentário excluído._");
+    });
+});
+
+describe("metadados do arquivo", () => {
+    test("discussionMetadata: datas em ISO e versão", () => {
+        expect(discussionMetadata(discussion)).toEqual({
+            title: "Definir o prazo",
+            number: 7,
+            author: "Ana (@ana)",
+            status: "Aberta",
+            createdAt: "2026-01-02T10:00:00.000Z",
+            editedAt: "2026-01-02T12:00:00.000Z",
+            version: 3,
+        });
+        expect(discussionMetadata({ ...discussion, edited_at: null, revisions_count: 0 })).toMatchObject({ editedAt: null, version: null });
+    });
+
+    test("cabeçalho YAML só quando pedido, com título entre aspas", () => {
+        expect(discussionToMarkdown(discussion, [])).toMatch(/^# Definir/);
+        const md = discussionToMarkdown({ ...discussion, title: 'Prazo: "final"' }, [], { frontMatter: true });
+        expect(md.startsWith("---\n")).toBe(true);
+        expect(md).toContain('titulo: "Prazo: \\"final\\""');
+        expect(md).toContain("numero: 7");
+        expect(md).toContain("criada_em: 2026-01-02T10:00:00.000Z");
+        expect(md).toContain("editada_em: 2026-01-02T12:00:00.000Z");
+        expect(md).toContain("versao: 3\n---\n\n# ");
+    });
+
+    test("sem edição, o cabeçalho não tem editada_em nem versao", () => {
+        const md = discussionToMarkdown({ ...discussion, edited_at: null, revisions_count: 0 }, [], { frontMatter: true });
+        expect(md).not.toContain("editada_em");
+        expect(md).not.toContain("versao");
     });
 });
 
