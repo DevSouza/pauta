@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Button, RelativeTime } from "@primer/react";
-import { IssueReopenedIcon } from "@primer/octicons-react";
+import { ActionList, ActionMenu, Button, RelativeTime } from "@primer/react";
+import { DownloadIcon, IssueReopenedIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import EmptyState from "components/ui/EmptyState";
@@ -24,6 +24,7 @@ import { useComments, useDiscussion } from "hooks/discussions/useDiscussions";
 import useHighlightPost from "hooks/discussions/useHighlightPost";
 import useDocumentTitle from "hooks/useDocumentTitle";
 import { toggleTask } from "lib/markdownText";
+import { downloadMarkdown } from "lib/discussionExport";
 
 // Página de uma discussão: conteúdo em Markdown (com Mermaid), status, pessoas atribuídas, ações e comentários.
 // O que aparece segue `discussion.permissions`, calculadas pela API para o usuário atual.
@@ -102,9 +103,24 @@ export default function DiscussionPage() {
     return (
         <div className="flex w-full flex-col gap-6">
             <header className="flex flex-col gap-3">
-                <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg">
-                    <span aria-hidden="true">← </span>Discussões
-                </Link>
+                <div className="flex items-center justify-between gap-3 print:hidden">
+                    <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg">
+                        <span aria-hidden="true">← </span>Discussões
+                    </Link>
+                    {!editing && !isDraft && (
+                        <ActionMenu>
+                            <ActionMenu.Button size="small" leadingVisual={DownloadIcon}>
+                                Exportar
+                            </ActionMenu.Button>
+                            <ActionMenu.Overlay width="small">
+                                <ActionList>
+                                    <ActionList.Item onSelect={() => window.print()}>Exportar para PDF</ActionList.Item>
+                                    <ActionList.Item onSelect={() => downloadMarkdown(discussion, comments ?? [])}>Baixar Markdown</ActionList.Item>
+                                </ActionList>
+                            </ActionMenu.Overlay>
+                        </ActionMenu>
+                    )}
+                </div>
 
                 {!editing && (
                     <>
@@ -255,18 +271,20 @@ export default function DiscussionPage() {
                 {comments?.length === 0 && <p className="text-sm text-muted">Ninguém comentou ainda.</p>}
 
                 {permissions.can_comment && (
-                    <CommentComposer
-                        discussionId={discussion.id}
-                        onCreated={refreshAll}
-                        canClose={permissions.can_change_status}
-                        closing={busy === "status"}
-                        onClose={() => changeStatus("closed")}
-                    />
+                    <div className="print:hidden">
+                        <CommentComposer
+                            discussionId={discussion.id}
+                            onCreated={refreshAll}
+                            canClose={permissions.can_change_status}
+                            closing={busy === "status"}
+                            onClose={() => changeStatus("closed")}
+                        />
+                    </div>
                 )}
 
                 {/* Fechada: no lugar do campo de comentário, quem pode reabrir vê o botão (como no GitHub). */}
                 {isClosed && permissions.can_change_status && (
-                    <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="print:hidden flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-sm text-muted">Esta discussão está fechada. Reabra para voltar a comentar.</p>
                         <Button leadingVisual={IssueReopenedIcon} loading={busy === "status"} onClick={() => changeStatus("open")}>
                             Reabrir discussão

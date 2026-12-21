@@ -395,3 +395,21 @@ body {
 #__primerPortalRoot__ {
     z-index: 50;
 }
+
+/* Exportar para PDF = imprimir (o navegador oferece "Salvar como PDF"): some o menu do app e deixa só a discussão. */
+@media print {
+    body > div > header.sticky,
+    [data-print-hide] {
+        display: none !important;
+    }
+
+    #conteudo {
+        max-width: none;
+        padding: 0;
+    }
+
+    article,
+    #comentarios ~ * li {
+        break-inside: avoid;
+    }
+}
