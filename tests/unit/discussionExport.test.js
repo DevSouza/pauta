@@ -59,6 +59,16 @@ describe("metadados do arquivo", () => {
         expect(discussionMetadata({ ...discussion, edited_at: null, revisions_count: 0 })).toMatchObject({ editedAt: null, version: null });
     });
 
+    test("versionLine: false tira a linha Versão da lista", () => {
+        expect(discussionToMarkdown(discussion, [])).toContain("**Versão:** 3");
+        expect(discussionToMarkdown(discussion, [], { versionLine: false })).not.toContain("Versão");
+    });
+
+    test("createdLine: false tira a linha Criada em da lista", () => {
+        expect(discussionToMarkdown(discussion, [])).toContain("**Criada em:**");
+        expect(discussionToMarkdown(discussion, [], { createdLine: false })).not.toContain("Criada em");
+    });
+
     test("cabeçalho YAML só quando pedido, com título entre aspas", () => {
         expect(discussionToMarkdown(discussion, [])).toMatch(/^# Definir/);
         const md = discussionToMarkdown({ ...discussion, title: 'Prazo: "final"' }, [], { frontMatter: true });
