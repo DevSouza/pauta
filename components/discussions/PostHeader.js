@@ -45,20 +45,22 @@ export default function PostHeader({ postId, author, createdAt, edited = false, 
             </span>
 
             {actions.length > 0 && (
-                <ActionMenu>
-                    <ActionMenu.Anchor>
-                        <IconButton icon={KebabHorizontalIcon} variant="invisible" size="small" aria-label={actionsLabel} />
-                    </ActionMenu.Anchor>
-                    <ActionMenu.Overlay>
-                        <ActionList>
-                            {actions.map((action) => (
-                                <ActionList.Item key={action.label} variant={action.danger ? "danger" : undefined} onSelect={action.onSelect}>
-                                    {action.label}
-                                </ActionList.Item>
-                            ))}
-                        </ActionList>
-                    </ActionMenu.Overlay>
-                </ActionMenu>
+                <span className="print:hidden">
+                    <ActionMenu>
+                        <ActionMenu.Anchor>
+                            <IconButton icon={KebabHorizontalIcon} variant="invisible" size="small" aria-label={actionsLabel} />
+                        </ActionMenu.Anchor>
+                        <ActionMenu.Overlay>
+                            <ActionList>
+                                {actions.map((action) => (
+                                    <ActionList.Item key={action.label} variant={action.danger ? "danger" : undefined} onSelect={action.onSelect}>
+                                        {action.label}
+                                    </ActionList.Item>
+                                ))}
+                            </ActionList>
+                        </ActionMenu.Overlay>
+                    </ActionMenu>
+                </span>
             )}
 
             <RevisionHistory postId={postId} open={historyOpen} onClose={() => setHistoryOpen(false)} />

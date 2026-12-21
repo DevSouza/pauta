@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ActionList, ActionMenu, Button, RelativeTime } from "@primer/react";
-import { DownloadIcon, IssueReopenedIcon } from "@primer/octicons-react";
+import { Button, RelativeTime } from "@primer/react";
+import { IssueReopenedIcon } from "@primer/octicons-react";
 import { api } from "lib/api";
 import ConfirmDialog from "components/ui/ConfirmDialog";
 import EmptyState from "components/ui/EmptyState";
@@ -103,24 +103,9 @@ export default function DiscussionPage() {
     return (
         <div className="flex w-full flex-col gap-6">
             <header className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-3 print:hidden">
-                    <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg">
-                        <span aria-hidden="true">← </span>Discussões
-                    </Link>
-                    {!editing && !isDraft && (
-                        <ActionMenu>
-                            <ActionMenu.Button size="small" leadingVisual={DownloadIcon}>
-                                Exportar
-                            </ActionMenu.Button>
-                            <ActionMenu.Overlay width="small">
-                                <ActionList>
-                                    <ActionList.Item onSelect={() => window.print()}>Exportar para PDF</ActionList.Item>
-                                    <ActionList.Item onSelect={() => downloadMarkdown(discussion, comments ?? [])}>Baixar Markdown</ActionList.Item>
-                                </ActionList>
-                            </ActionMenu.Overlay>
-                        </ActionMenu>
-                    )}
-                </div>
+                <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg print:hidden">
+                    <span aria-hidden="true">← </span>Discussões
+                </Link>
 
                 {!editing && (
                     <>
@@ -197,6 +182,8 @@ export default function DiscussionPage() {
                             actionsLabel="Ações da discussão"
                             actions={[
                                 permissions.can_edit && { label: "Editar", onSelect: () => setEditing(true) },
+                                !isDraft && { label: "Exportar para PDF", onSelect: () => window.print() },
+                                !isDraft && { label: "Baixar Markdown", onSelect: () => downloadMarkdown(discussion, comments ?? []) },
                                 permissions.can_delete && { label: "Excluir", danger: true, onSelect: () => setConfirmDelete(true) },
                             ].filter(Boolean)}
                         />
