@@ -25,6 +25,7 @@ import useHighlightPost from "hooks/discussions/useHighlightPost";
 import useDocumentTitle from "hooks/useDocumentTitle";
 import { toggleTask } from "lib/markdownText";
 import { downloadMarkdown } from "lib/discussionExport";
+import { downloadPdf } from "lib/discussionPdf";
 
 // Página de uma discussão: conteúdo em Markdown (com Mermaid), status, pessoas atribuídas, ações e comentários.
 // O que aparece segue `discussion.permissions`, calculadas pela API para o usuário atual.
@@ -103,7 +104,7 @@ export default function DiscussionPage() {
     return (
         <div className="flex w-full flex-col gap-6">
             <header className="flex flex-col gap-3">
-                <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg print:hidden">
+                <Link href={groupHref} className="w-fit text-sm font-medium text-muted transition hover:text-fg">
                     <span aria-hidden="true">← </span>Discussões
                 </Link>
 
@@ -182,7 +183,10 @@ export default function DiscussionPage() {
                             actionsLabel="Ações da discussão"
                             actions={[
                                 permissions.can_edit && { label: "Editar", onSelect: () => setEditing(true) },
-                                !isDraft && { label: "Exportar para PDF", onSelect: () => window.print() },
+                                !isDraft && {
+                                    label: "Exportar para PDF",
+                                    onSelect: () => downloadPdf(discussion, comments ?? []).catch(setActionError),
+                                },
                                 !isDraft && { label: "Baixar Markdown", onSelect: () => downloadMarkdown(discussion, comments ?? []) },
                                 permissions.can_delete && { label: "Excluir", danger: true, onSelect: () => setConfirmDelete(true) },
                             ].filter(Boolean)}
@@ -258,7 +262,7 @@ export default function DiscussionPage() {
                 {comments?.length === 0 && <p className="text-sm text-muted">Ninguém comentou ainda.</p>}
 
                 {permissions.can_comment && (
-                    <div className="print:hidden">
+                    <div>
                         <CommentComposer
                             discussionId={discussion.id}
                             onCreated={refreshAll}
@@ -271,7 +275,7 @@ export default function DiscussionPage() {
 
                 {/* Fechada: no lugar do campo de comentário, quem pode reabrir vê o botão (como no GitHub). */}
                 {isClosed && permissions.can_change_status && (
-                    <div className="print:hidden flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface-2 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-sm text-muted">Esta discussão está fechada. Reabra para voltar a comentar.</p>
                         <Button leadingVisual={IssueReopenedIcon} loading={busy === "status"} onClick={() => changeStatus("open")}>
                             Reabrir discussão
